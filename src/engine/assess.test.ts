@@ -51,11 +51,63 @@ describe("uncertainty handling", () => {
   it("uses photo-derived radiator sizes for the 55 °C check", () => {
     const a = assess({
       ...base,
-      radiators: [{ type: "22", heightMm: 600, lengthMm: 1400, count: 10, source: "photo" }],
+      radiator_info: "10 radiators",
+      radiators: [{ type: "22", heightMm: 600, lengthMm: 1400, count: 10 }],
     });
     expect(a.flow.flowClass).toBe("le55");
   });
   it("always lists the three technician checks", () => {
     expect(assess(base).technicianChecklist.slice(0, 3)).toHaveLength(3);
+  });
+});
+
+describe("review regressions", () => {
+  it("a photo of some radiators never turns the result red", () => {
+    const a = assess({
+      ...base,
+      radiator_info: "12 radiators",
+      radiators: [{ type: "11", heightMm: 300, lengthMm: 400, count: 1 }],
+    });
+    expect(a.verdict).not.toBe("red");
+    expect(a.checks.some((c) => c.id === "radiators-partial")).toBe(true);
+  });
+  it("hot water larger than the bill is not read as a 0 kW house", () => {
+    const a = assess({ ...base, floor_area_m2: null, heat_distribution: "underfloor", annual_consumption_kwh: 2000, persons_in_household: 4 });
+    expect(a.heatLoad.best).toBeNull();
+    expect(a.verdict).toBe("yellow");
+  });
+  it("keeps low ≤ best ≤ high when a lower-bound consumption exceeds the age table", () => {
+    const a = assess({ ...base, construction_year: 2010, annual_consumption_kwh: 60000, building_notes: "Wood stove used all winter." });
+    const { low, high } = a.heatLoad.range!;
+    expect(low).toBeLessThanOrEqual(a.heatLoad.best!);
+    expect(a.heatLoad.best!).toBeLessThanOrEqual(high);
+  });
+  it("reads 'no wood stove' as no wood stove", () => {
+    const a = assess({ ...base, building_notes: "No wood stove, no solar thermal." });
+    expect(a.checks.some((c) => c.id === "other-heat" || c.id === "solar-thermal")).toBe(false);
+  });
+  it("ignores impossible values instead of computing with them", () => {
+    const a = assess({ ...base, floor_area_m2: -150, annual_consumption_kwh: -5 });
+    expect(a.checks.some((c) => c.id === "ignored")).toBe(true);
+    expect(a.costs?.todayEur ?? 0).toBeGreaterThanOrEqual(0);
+  });
+  it("shows no running costs above 60 °C, where the challenge gives no JAZ", () => {
+    expect(assess({ ...base, flow_temperature_c: 70 }).costs).toBeNull();
+  });
+  it("treats unknown hot water as yes but lists it as missing", () => {
+    const a = assess({ ...base, hot_water_via_heating: null });
+    expect(a.checks.find((c) => c.id === "missing")?.detail).toContain("hot water");
+  });
+});
+
+describe("re-review regressions", () => {
+  it("unknown heating type can't be green", () => {
+    const a = assess({ ...base, construction_year: 2010, annual_consumption_kwh: 12000, heat_distribution: null });
+    expect(a.verdict).toBe("yellow");
+    expect(a.checks.find((c) => c.id === "flow")?.status).toBe("unknown");
+  });
+  it("lists a missing energy carrier when consumption is given", () => {
+    const a = assess({ ...base, energy_carrier: null });
+    expect(a.checks.find((c) => c.id === "missing")?.detail).toContain("energy carrier");
   });
 });

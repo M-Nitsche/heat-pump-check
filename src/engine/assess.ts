@@ -1,17 +1,54 @@
 import {
-  BOILER_EFFICIENCY,
+  CONSUMPTION_UNCERTAINTY,
   CONTRADICTION_RATIO,
+  DEFAULT_PERSONS,
   FULL_LOAD_HOURS,
   HOT_WATER_KWH_PER_PERSON,
+  IMPLAUSIBLY_LOW_W_PER_M2,
   INSULATION_HINT_W_PER_M2,
+  LARGE_LOAD_KW,
+  MIN_M2_PER_ROOM,
+  MODERN_U_VALUE,
   PRICE_HP_ELECTRICITY_EUR_PER_KWH,
   RADIATOR_OUTPUT_FACTOR_55C,
+  RADIATOR_OUTPUT_FACTOR_60C,
+  RADIATOR_W_PER_M2_FACE,
+  RADIATORS_HOT_W_PER_M2,
+  RADIATORS_OK_W_PER_M2,
+  SOLAR_THERMAL_HOT_WATER_SHARE,
+  USEFUL_HEAT_FACTOR,
 } from "./constants";
 import { estimateCosts } from "./costs";
-import { estimateFlow } from "./flow";
-import { DEFAULT_PERSONS, estimateHeatLoad, hotWaterKwh, SOLAR_THERMAL_HOT_WATER_SHARE } from "./heatLoad";
+import { estimateFlow, radiatorInventory } from "./flow";
+import { estimateHeatLoad, hotWaterKwh } from "./heatLoad";
 import { extractSignals, type Signals } from "./signals";
 import type { Assessment, Assumption, BuildingInput, Check, FlowResult, HeatLoadResult, Verdict } from "./types";
+
+const CURRENT_YEAR = new Date().getFullYear();
+/** Plausible ranges; values outside are dropped and reported instead of computed with. */
+const VALID: { [K in keyof BuildingInput]?: [number, number, string] } = {
+  construction_year: [1800, CURRENT_YEAR + 1, "construction year"],
+  floor_area_m2: [20, 2000, "floor area"],
+  annual_consumption_kwh: [100, 500_000, "annual consumption"],
+  persons_in_household: [1, 20, "persons"],
+  flow_temperature_c: [25, 90, "flow temperature"],
+  rooms: [1, 100, "rooms"],
+};
+
+function sanitize(raw: BuildingInput): { b: BuildingInput; ignored: string[] } {
+  const b = { ...raw };
+  const ignored: string[] = [];
+  for (const [key, [min, max, label]] of Object.entries(VALID) as [keyof BuildingInput, [number, number, string]][]) {
+    const v = b[key];
+    if (v == null) continue;
+    if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) {
+      ignored.push(`${label} ${String(v)}`);
+      (b as Record<string, unknown>)[key] = null;
+    }
+  }
+  b.radiators = b.radiators?.filter((r) => r.count > 0 && r.heightMm > 0 && r.lengthMm > 0);
+  return { b, ignored };
+}
 
 const ALWAYS_TECHNICIAN = [
   "Exact room-by-room heat load (DIN EN 12831)",
@@ -43,9 +80,9 @@ function loadChecks(b: BuildingInput, load: HeatLoadResult, s: Signals): Check[]
   const { area, consumption } = load;
   if (area && consumption && load.divergence != null && load.divergence > CONTRADICTION_RATIO) {
     const areaMid = (area.kw.low + area.kw.high) / 2;
-    if (consumption.kw > areaMid && consumption.reliability === "good") {
+    if (consumption.kw > areaMid) {
       const causes: string[] = [];
-      if (b.rooms && b.floor_area_m2 && b.floor_area_m2 / b.rooms < 12) {
+      if (b.rooms && b.floor_area_m2 && b.floor_area_m2 / b.rooms < MIN_M2_PER_ROOM) {
         causes.push(`${b.rooms} rooms on ${b.floor_area_m2} m² is unusual, so the heated area may be larger than stated (e.g. a heated basement)`);
       } else {
         causes.push("the heated area may be larger than stated (heated basement or attic?)");
@@ -56,7 +93,7 @@ function loadChecks(b: BuildingInput, load: HeatLoadResult, s: Signals): Check[]
         id: "contradiction-high",
         status: "warning",
         title: "Consumption is much higher than typical for this building",
-        detail: `The bill implies ~${kw(consumption.kw)}, but a ${b.construction_year} house of ${b.floor_area_m2} m² typically needs ${kw(area.kw.low)}–${kw(area.kw.high)}. We size with the higher, measured value. Possible causes: ${causes.join("; ")}.`,
+        detail: `The bill implies ~${kw(consumption.kw)}, but a ${b.construction_year} house of ${b.floor_area_m2} m² typically needs ${kw(area.kw.low)}–${kw(area.kw.high)}. We size with the higher value. Possible causes: ${causes.join("; ")}.`,
         technician: true,
       });
     } else if (consumption.reliability === "lowerBound") {
@@ -84,12 +121,12 @@ function loadChecks(b: BuildingInput, load: HeatLoadResult, s: Signals): Check[]
       detail: "Above ~75 W/m², better windows or insulation lower the heat pump size, the flow temperature and the running costs.",
     });
   }
-  if (load.best > 30) {
+  if (load.best > LARGE_LOAD_KW) {
     checks.push({
       id: "load-large",
       status: "warning",
       title: "Very high heat load for a single heat pump",
-      detail: "Above ~30 kW you need a large unit or a cascade. Envelope improvements first are usually cheaper.",
+      detail: `Above ~${LARGE_LOAD_KW} kW you need a large unit or a cascade. Envelope improvements first are usually cheaper.`,
       technician: true,
     });
   }
@@ -99,11 +136,21 @@ function loadChecks(b: BuildingInput, load: HeatLoadResult, s: Signals): Check[]
 function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Check[] {
   const checks: Check[] = [];
   const hasRadiators = b.heat_distribution !== "underfloor";
+  const inv = radiatorInventory(b, s);
+  if (!b.heat_distribution) {
+    checks.push({
+      id: "flow",
+      status: "unknown",
+      title: "Heating type unknown",
+      detail: "Radiators, underfloor heating or both? That decides the flow temperature, so we can't give a first answer without it.",
+    });
+    return checks;
+  }
 
   if (flow.flowClass === "underfloor") {
     checks.push({ id: "flow", status: "ok", title: "Underfloor heating: ideal for a heat pump", detail: `${flow.reason}. JAZ ${flow.jaz}.` });
   } else if (flow.flowClass === "le55") {
-    const observed = !!b.radiators?.length || b.flow_temperature_c != null;
+    const observed = inv.complete || b.flow_temperature_c != null;
     checks.push({
       id: "flow",
       status: observed ? "ok" : "unknown",
@@ -124,8 +171,17 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
       id: "flow",
       status: "obstacle",
       title: "Radiators need more than 60 °C",
-      detail: `${flow.reason}. A heat pump would run inefficiently. This is fixable: larger radiators in the critical rooms or better insulation.`,
+      detail: `${flow.reason}. A heat pump would run inefficiently, and the challenge gives no efficiency value for it, so we show no running costs. This is fixable: larger radiators in the critical rooms or better insulation.`,
       technician: true,
+    });
+  }
+
+  if (inv.count > 0 && !inv.complete) {
+    checks.push({
+      id: "radiators-partial",
+      status: "info",
+      title: `${inv.count} of ${inv.total ?? "?"} radiators documented by photo`,
+      detail: `Photos are used for the radiator check once every radiator is covered${inv.total == null ? " and the total number is entered under Radiators (e.g. \"12 radiators\")" : ""}. Until then the estimate uses the heat load per m².`,
     });
   }
 
@@ -172,7 +228,7 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
   return checks;
 }
 
-function contextChecks(b: BuildingInput, s: Signals): Check[] {
+function contextChecks(b: BuildingInput, s: Signals, ignored: string[]): Check[] {
   const checks: Check[] = [];
   if (s.otherHeatSource) {
     checks.push({
@@ -190,11 +246,11 @@ function contextChecks(b: BuildingInput, s: Signals): Check[] {
       detail: `It can keep supporting hot water with a heat pump. We assume it covers ~${SOLAR_THERMAL_HOT_WATER_SHARE * 100} % of the hot water.`,
     });
   }
-  if (b.hot_water_via_heating) {
+  if (b.hot_water_via_heating !== false) {
     checks.push({
       id: "hot-water",
       status: "info",
-      title: "Hot water comes from the heating today",
+      title: b.hot_water_via_heating ? "Hot water comes from the heating today" : "Hot water probably comes from the heating today",
       detail: "The heat pump will make hot water too and needs a storage tank of suitable size.",
       technician: true,
     });
@@ -217,9 +273,11 @@ function contextChecks(b: BuildingInput, s: Signals): Check[] {
   }
   const missing: string[] = [];
   if (!b.annual_consumption_kwh) missing.push("annual consumption (energy bill)");
+  if (b.annual_consumption_kwh && !b.energy_carrier) missing.push("energy carrier (we assumed gas or oil)");
   if (!b.floor_area_m2) missing.push("heated floor area");
   if (!b.construction_year) missing.push("construction year");
   if (!b.heat_distribution) missing.push("heating type (radiators / underfloor)");
+  if (b.hot_water_via_heating == null) missing.push("whether hot water comes from the heating (assumed yes)");
   if (b.persons_in_household == null && b.hot_water_via_heating !== false) missing.push("persons in household");
   if (missing.length) {
     checks.push({
@@ -227,6 +285,14 @@ function contextChecks(b: BuildingInput, s: Signals): Check[] {
       status: "unknown",
       title: "Missing information",
       detail: `Not known yet: ${missing.join(", ")}. This lowers our confidence, not the result.`,
+    });
+  }
+  if (ignored.length) {
+    checks.push({
+      id: "ignored",
+      status: "unknown",
+      title: "Some values look wrong and were ignored",
+      detail: `Please check: ${ignored.join(", ")}.`,
     });
   }
   return checks;
@@ -245,44 +311,79 @@ function confidenceOf(b: BuildingInput, load: HeatLoadResult, flow: FlowResult, 
   return score >= 5 ? "high" : score >= 3 ? "medium" : "low";
 }
 
-function headlineOf(verdict: Verdict, checks: Check[], load: HeatLoadResult): string {
+function headlineOf(b: BuildingInput, verdict: Verdict, checks: Check[], load: HeatLoadResult): string {
   const lower = (t: string) => t[0].toLowerCase() + t.slice(1);
   const blockers = checks.filter((c) => c.status === "obstacle").map((c) => lower(c.title));
   const warnings = checks.filter((c) => c.status === "warning").map((c) => lower(c.title));
   if (verdict === "red") return `Not ready as is: ${blockers.join("; ")}.`;
   if (verdict === "yellow") {
-    if (load.best == null) return "We can't tell yet. A few more facts are needed for a first answer.";
+    if (load.best == null || !b.heat_distribution) return "We can't tell yet. A few more facts are needed for a first answer.";
     return `Probably suitable, but check first: ${warnings.join("; ")}.`;
   }
   return "Likely suitable for a heat pump, based on the information available.";
 }
 
-export function assess(b: BuildingInput): Assessment {
+export function assess(raw: BuildingInput): Assessment {
+  const { b, ignored } = sanitize(raw);
   const s = extractSignals(b);
   const heatLoad = estimateHeatLoad(b, s);
-  const flow = estimateFlow(b, heatLoad);
+  const flow = estimateFlow(b, heatLoad, s);
   const hw = hotWaterKwh(b, s);
-  const costs = estimateCosts(b, heatLoad, flow, hw);
+  const usefulHeatFactor = USEFUL_HEAT_FACTOR[b.energy_carrier ?? "gas"];
+  const costs = estimateCosts(b, heatLoad, flow, hw, usefulHeatFactor);
 
-  const checks = [...loadChecks(b, heatLoad, s), ...distributionChecks(b, flow, s), ...contextChecks(b, s)];
+  const checks = [...loadChecks(b, heatLoad, s), ...distributionChecks(b, flow, s), ...contextChecks(b, s, ignored)];
 
   const verdict: Verdict = checks.some((c) => c.status === "obstacle")
     ? "red"
-    : checks.some((c) => c.status === "warning") || heatLoad.best == null
+    : checks.some((c) => c.status === "warning") || heatLoad.best == null || !b.heat_distribution
       ? "yellow"
       : "green";
 
   const assumptions: Assumption[] = [
-    { label: "Boiler efficiency", value: `${BOILER_EFFICIENCY}`, source: "challenge rules of thumb" },
+    {
+      label: "Useful heat per kWh of fuel",
+      value: `${usefulHeatFactor}`,
+      source: usefulHeatFactor === 1 ? "our assumption (no boiler losses for district/electric)" : "challenge rules of thumb (old boiler)",
+    },
     { label: "Full-load hours", value: `${FULL_LOAD_HOURS} h/yr`, source: "challenge rules of thumb" },
     {
       label: "Hot water",
       value: `${HOT_WATER_KWH_PER_PERSON} kWh/person/yr × ${b.persons_in_household ?? `${DEFAULT_PERSONS} (assumed)`}${s.solarThermal ? `, −${SOLAR_THERMAL_HOT_WATER_SHARE * 100} % for solar thermal` : ""} = ${Math.round(hw)} kWh`,
       source: s.solarThermal || b.persons_in_household == null ? "challenge rules of thumb + our assumption" : "challenge rules of thumb",
     },
-    { label: "Heat pump efficiency (JAZ)", value: `${flow.jaz} (${flow.reason})`, source: "challenge fixed values" },
+    {
+      label: "Heat pump efficiency (JAZ)",
+      value: flow.jaz != null ? `${flow.jaz} (${flow.reason})` : `none above 60 °C (${flow.reason})`,
+      source: "challenge fixed values",
+    },
     { label: "Heat pump electricity", value: `${PRICE_HP_ELECTRICITY_EUR_PER_KWH * 100} ct/kWh`, source: "challenge fixed prices" },
     { label: "Radiator output at 55 °C", value: `${RADIATOR_OUTPUT_FACTOR_55C * 100} % of rated output`, source: "challenge rules of thumb" },
+    {
+      label: "Radiators without photos",
+      value: `≤ ${RADIATORS_OK_W_PER_M2} W/m² → ≤ 55 °C likely; up to ${RADIATORS_HOT_W_PER_M2} W/m² → 55–60 °C; above → upgrades likely`,
+      source: "our assumption",
+    },
+    {
+      label: "Radiator output",
+      value: `rated ${Object.entries(RADIATOR_W_PER_M2_FACE).map(([t, w]) => `type ${t} ≈ ${w}`).join(", ")} W per m² of front at 75 °C; ${RADIATOR_OUTPUT_FACTOR_60C * 100} % of it at 60 °C`,
+      source: "our assumption (typical manufacturer tables)",
+    },
+    {
+      label: "Consumption too low to trust",
+      value: `below ${IMPLAUSIBLY_LOW_W_PER_M2} W/m², or with another heat source, consumption only counts as a lower bound`,
+      source: "our assumption",
+    },
+    {
+      label: "Modern envelope from U-values",
+      value: `wall ≤ ${MODERN_U_VALUE.wall} and windows ≤ ${MODERN_U_VALUE.windows} W/(m²K) → 40–60 W/m² band; fewer than ${MIN_M2_PER_ROOM} m² per room hints at unlisted heated area`,
+      source: "our assumption",
+    },
+    {
+      label: "Contradiction between the two methods",
+      value: `flagged above a factor of ${CONTRADICTION_RATIO}; consumption estimate shown ±${CONSUMPTION_UNCERTAINTY * 100} %`,
+      source: "our assumption",
+    },
   ];
   if (costs?.fuelPriceLabel) assumptions.push({ label: "Fuel price today", value: costs.fuelPriceLabel, source: "challenge fixed prices" });
   if (heatLoad.area) {
@@ -297,7 +398,7 @@ export function assess(b: BuildingInput): Assessment {
 
   return {
     verdict,
-    headline: headlineOf(verdict, checks, heatLoad),
+    headline: headlineOf(b, verdict, checks, heatLoad),
     confidence: confidenceOf(b, heatLoad, flow, checks),
     heatLoad,
     flow,

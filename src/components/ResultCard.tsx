@@ -57,7 +57,7 @@ export function ResultCard({ a }: { a: Assessment }) {
             <th>From consumption</th>
             <td>
               {hl.consumption
-                ? `${kw(hl.consumption.kw)}: ${hl.consumption.consumptionKwh.toLocaleString("en")} kWh × 0.88 − ${Math.round(hl.consumption.hotWaterKwh)} kWh hot water ÷ 2,000 h${hl.consumption.reliability === "lowerBound" ? " (lower bound only)" : ""}`
+                ? `${kw(hl.consumption.kw)}: (${hl.consumption.consumptionKwh.toLocaleString("en")} kWh × ${hl.consumption.usefulHeatFactor} − ${Math.round(hl.consumption.hotWaterKwh).toLocaleString("en")} kWh hot water) ÷ 2,000 h${hl.consumption.reliability === "lowerBound" ? " (lower bound only)" : ""}`
                 : "no consumption data"}
             </td>
           </tr>

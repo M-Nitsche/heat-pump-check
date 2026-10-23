@@ -1,52 +1,54 @@
 import {
   JAZ,
   RADIATOR_OUTPUT_FACTOR_55C,
+  RADIATOR_OUTPUT_FACTOR_60C,
   RADIATOR_W_PER_M2_FACE,
   RADIATORS_HOT_W_PER_M2,
   RADIATORS_OK_W_PER_M2,
 } from "./constants";
+import type { Signals } from "./signals";
 import type { BuildingInput, FlowClass, FlowResult, HeatLoadResult } from "./types";
-
-/** Our assumption: at ~60 °C flow a radiator delivers ~60 % of its rated output. */
-export const RADIATOR_OUTPUT_FACTOR_60C = 0.6;
 
 const result = (flowClass: FlowClass, reason: string, confidence: FlowResult["confidence"]): FlowResult => ({
   flowClass,
-  jaz: JAZ[flowClass],
+  jaz: flowClass === "gt60" ? null : JAZ[flowClass],
   reason,
   confidence,
 });
 
-export function ratedRadiatorOutputW(b: BuildingInput): number | null {
-  if (!b.radiators?.length) return null;
-  return b.radiators.reduce(
+/** Radiators documented by photo, and whether they are all of them. */
+export function radiatorInventory(b: BuildingInput, s: Signals) {
+  const observed = b.radiators ?? [];
+  const count = observed.reduce((n, r) => n + r.count, 0);
+  const ratedW = observed.reduce(
     (sum, r) => sum + RADIATOR_W_PER_M2_FACE[r.type] * (r.heightMm / 1000) * (r.lengthMm / 1000) * r.count,
     0,
   );
+  return { count, ratedW, total: s.radiatorCount, complete: s.radiatorCount != null && count >= s.radiatorCount };
 }
 
-export function estimateFlow(b: BuildingInput, load: HeatLoadResult): FlowResult {
+export function estimateFlow(b: BuildingInput, load: HeatLoadResult, s: Signals): FlowResult {
   const t = b.flow_temperature_c;
   if (t != null) {
-    if (t <= 40 && b.heat_distribution === "underfloor") return result("underfloor", `measured flow temperature ${t} °C`, "high");
-    if (t <= 55) return result("le55", `measured flow temperature ${t} °C`, "high");
-    if (t <= 60) return result("55to60", `measured flow temperature ${t} °C`, "high");
-    return result("gt60", `measured flow temperature ${t} °C is above what heat pumps run economically`, "high");
+    const reason = `flow temperature on cold days ${t} °C, as entered`;
+    if (t <= 40 && b.heat_distribution === "underfloor") return result("underfloor", reason, "high");
+    if (t <= 55) return result("le55", reason, "high");
+    if (t <= 60) return result("55to60", reason, "high");
+    return result("gt60", `${reason}, above what heat pumps run economically`, "high");
   }
 
   if (b.heat_distribution === "underfloor") {
     return result("underfloor", "underfloor heating runs at ~35 °C", "high");
   }
 
-  const rated = ratedRadiatorOutputW(b);
-  if (rated != null && load.best != null) {
+  // Photo estimates only decide when every radiator is covered, and never turn the result red.
+  const inv = radiatorInventory(b, s);
+  if (inv.complete && load.best != null) {
     const needW = load.best * 1000;
-    const at55 = rated * RADIATOR_OUTPUT_FACTOR_55C;
-    const at60 = rated * RADIATOR_OUTPUT_FACTOR_60C;
-    const detail = `radiators rated ~${(rated / 1000).toFixed(1)} kW deliver ~${(at55 / 1000).toFixed(1)} kW at 55 °C vs ~${load.best.toFixed(1)} kW needed`;
-    if (at55 >= needW) return result("le55", detail, "medium");
-    if (at60 >= needW) return result("55to60", detail, "medium");
-    return result("gt60", `${detail}: some radiators would need to be replaced`, "medium");
+    const detail = `the photographed radiators (rated ~${(inv.ratedW / 1000).toFixed(1)} kW) deliver ~${((inv.ratedW * RADIATOR_OUTPUT_FACTOR_55C) / 1000).toFixed(1)} kW at 55 °C vs ~${load.best.toFixed(1)} kW needed`;
+    if (inv.ratedW * RADIATOR_OUTPUT_FACTOR_55C >= needW) return result("le55", detail, "medium");
+    if (inv.ratedW * RADIATOR_OUTPUT_FACTOR_60C >= needW) return result("55to60", detail, "medium");
+    return result("55to60", `${detail}: even at 60 °C some radiators would need upgrading`, "medium");
   }
 
   const circuit = b.heat_distribution === "mixed" ? "the radiator circuit sets the flow temperature; " : "";
@@ -62,15 +64,7 @@ export function estimateFlow(b: BuildingInput, load: HeatLoadResult): FlowResult
     return result("le55", `${circuit}at ~${Math.round(w)} W/m² typical panel radiators manage with ≤ 55 °C`, "medium");
   }
   if (w <= RADIATORS_HOT_W_PER_M2) {
-    return result(
-      "55to60",
-      `${circuit}at ~${Math.round(w)} W/m² the existing radiators may need 55–60 °C, so we calculate conservatively`,
-      "low",
-    );
+    return result("55to60", `${circuit}at ~${Math.round(w)} W/m² the existing radiators may need 55–60 °C, so we calculate conservatively`, "low");
   }
-  return result(
-    "55to60",
-    `${circuit}at ~${Math.round(w)} W/m² radiators likely need > 55 °C; some may need upgrading`,
-    "low",
-  );
+  return result("55to60", `${circuit}at ~${Math.round(w)} W/m² radiators likely need > 55 °C; some may need upgrading`, "low");
 }

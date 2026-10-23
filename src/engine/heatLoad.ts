@@ -1,19 +1,16 @@
 import {
   AREA_BANDS,
-  BOILER_EFFICIENCY,
   CONSUMPTION_UNCERTAINTY,
+  DEFAULT_PERSONS,
   FULL_LOAD_HOURS,
   HOT_WATER_KWH_PER_PERSON,
   IMPLAUSIBLY_LOW_W_PER_M2,
+  SOLAR_THERMAL_HOT_WATER_SHARE,
+  USEFUL_HEAT_FACTOR,
   type AreaBandKey,
 } from "./constants";
 import type { Signals } from "./signals";
 import type { AreaEstimate, BuildingInput, ConsumptionEstimate, HeatLoadResult } from "./types";
-
-/** Share of hot water we assume a solar thermal system covers (our assumption). */
-export const SOLAR_THERMAL_HOT_WATER_SHARE = 0.5;
-/** Persons assumed when the household size is unknown. */
-export const DEFAULT_PERSONS = 2;
 
 export function pickAreaBand(b: BuildingInput, s: Signals): { key: AreaBandKey; reason: string } | null {
   const year = b.construction_year;
@@ -46,6 +43,7 @@ export function areaEstimate(b: BuildingInput, s: Signals): AreaEstimate | null 
   };
 }
 
+/** Unknown "hot water via heating" is treated as yes (the common case) and listed as missing. */
 export function hotWaterKwh(b: BuildingInput, s: Signals): number {
   if (b.hot_water_via_heating === false) return 0;
   const persons = b.persons_in_household ?? DEFAULT_PERSONS;
@@ -55,31 +53,25 @@ export function hotWaterKwh(b: BuildingInput, s: Signals): number {
 
 export function consumptionEstimate(b: BuildingInput, s: Signals): ConsumptionEstimate | null {
   if (!b.annual_consumption_kwh) return null;
-  const usefulHeatKwh = b.annual_consumption_kwh * BOILER_EFFICIENCY;
+  const usefulHeatFactor = USEFUL_HEAT_FACTOR[b.energy_carrier ?? "gas"];
   const hw = hotWaterKwh(b, s);
-  const spaceHeatKwh = Math.max(0, usefulHeatKwh - hw);
-  const kw = spaceHeatKwh / FULL_LOAD_HOURS;
+  const spaceHeatKwh = b.annual_consumption_kwh * usefulHeatFactor - hw;
+  const kw = Math.max(0, spaceHeatKwh) / FULL_LOAD_HOURS;
   const wPerM2 = b.floor_area_m2 ? (kw * 1000) / b.floor_area_m2 : null;
 
   let reliability: ConsumptionEstimate["reliability"] = "good";
   let reliabilityReason: string | undefined;
-  if (s.otherHeatSource) {
+  if (spaceHeatKwh <= 0) {
+    reliability = "lowerBound";
+    reliabilityReason = `the estimated hot water (${Math.round(hw)} kWh) uses up the whole bill, so it says nothing about heating`;
+  } else if (s.otherHeatSource) {
     reliability = "lowerBound";
     reliabilityReason = `a ${s.otherHeatSource} covers part of the heat, so the bill understates the real demand`;
   } else if (wPerM2 != null && wPerM2 < IMPLAUSIBLY_LOW_W_PER_M2) {
     reliability = "lowerBound";
     reliabilityReason = `${Math.round(wPerM2)} W/m² is implausibly low for this house (partial occupancy, a short billing period or a missing fuel delivery?)`;
   }
-  return {
-    consumptionKwh: b.annual_consumption_kwh,
-    usefulHeatKwh,
-    hotWaterKwh: hw,
-    spaceHeatKwh,
-    kw,
-    wPerM2,
-    reliability,
-    reliabilityReason,
-  };
+  return { consumptionKwh: b.annual_consumption_kwh, usefulHeatFactor, hotWaterKwh: hw, kw, wPerM2, reliability, reliabilityReason };
 }
 
 export function estimateHeatLoad(b: BuildingInput, s: Signals): HeatLoadResult {
@@ -90,7 +82,17 @@ export function estimateHeatLoad(b: BuildingInput, s: Signals): HeatLoadResult {
     area && consumption && consumption.kw > 0
       ? Math.max(consumption.kw, areaMid!) / Math.min(consumption.kw, areaMid!)
       : null;
-  const perM2 = (kw: number | null) => (kw != null && b.floor_area_m2 ? (kw * 1000) / b.floor_area_m2 : null);
+  const perM2 = (kw: number) => (b.floor_area_m2 ? (kw * 1000) / b.floor_area_m2 : null);
+  const none = (methodReason: string): HeatLoadResult => ({
+    area,
+    consumption,
+    best: null,
+    range: null,
+    method: "none",
+    methodReason,
+    wPerM2: null,
+    divergence,
+  });
 
   if (consumption?.reliability === "good") {
     const lo = consumption.kw * (1 - CONSUMPTION_UNCERTAINTY);
@@ -108,22 +110,24 @@ export function estimateHeatLoad(b: BuildingInput, s: Signals): HeatLoadResult {
   }
 
   if (area) {
-    const best = Math.max(areaMid!, consumption?.kw ?? 0);
+    // Consumption, if any, is only a lower bound here: take whichever is higher.
+    const floor = consumption?.kw ?? 0;
+    const best = Math.max(areaMid!, floor);
     return {
       area,
       consumption,
       best,
-      range: { low: Math.max(area.kw.low, consumption?.kw ?? 0), high: area.kw.high },
+      range: { low: Math.max(area.kw.low, floor), high: Math.max(area.kw.high, floor) },
       method: "area",
       methodReason: consumption
-        ? `consumption only gives a lower bound: ${consumption.reliabilityReason}`
+        ? `consumption is only a lower bound (${consumption.reliabilityReason}), so we take the higher of the two`
         : "no consumption data, so only the floor area × age method is available",
       wPerM2: perM2(best),
       divergence,
     };
   }
 
-  if (consumption) {
+  if (consumption && consumption.kw > 0) {
     return {
       area,
       consumption,
@@ -136,14 +140,9 @@ export function estimateHeatLoad(b: BuildingInput, s: Signals): HeatLoadResult {
     };
   }
 
-  return {
-    area,
-    consumption,
-    best: null,
-    range: null,
-    method: "none",
-    methodReason: "neither floor area + construction year nor annual consumption are known",
-    wPerM2: null,
-    divergence,
-  };
+  return none(
+    consumption
+      ? `consumption can't be used (${consumption.reliabilityReason}) and floor area or construction year is missing`
+      : "neither floor area + construction year nor annual consumption are known",
+  );
 }

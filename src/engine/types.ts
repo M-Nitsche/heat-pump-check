@@ -12,7 +12,6 @@ export interface RadiatorObservation {
   heightMm: number;
   lengthMm: number;
   count: number;
-  source: "photo" | "user";
 }
 
 export interface BuildingInput {
@@ -66,9 +65,8 @@ export interface AreaEstimate {
 
 export interface ConsumptionEstimate {
   consumptionKwh: number;
-  usefulHeatKwh: number;
+  usefulHeatFactor: number;
   hotWaterKwh: number;
-  spaceHeatKwh: number;
   kw: number;
   wPerM2: number | null;
   /** "lowerBound" when other heat sources or implausibly low values make it an underestimate. */
@@ -92,7 +90,8 @@ export type FlowClass = "underfloor" | "le55" | "55to60" | "gt60";
 
 export interface FlowResult {
   flowClass: FlowClass;
-  jaz: number;
+  /** null above 60 °C: the challenge gives no JAZ there, so no costs are shown. */
+  jaz: number | null;
   reason: string;
   confidence: "low" | "medium" | "high";
 }
@@ -101,7 +100,6 @@ export interface CostResult {
   todayEur: number | null;
   heatPumpEur: number;
   heatPumpRangeEur: Range;
-  savingsEur: number | null;
   fuelPriceLabel: string | null;
 }
 

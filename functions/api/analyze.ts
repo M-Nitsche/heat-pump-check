@@ -2,11 +2,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
-import { z } from "zod";
+import { AnalyzeRequest, BillResult, OutdoorResult, RadiatorResult, type AnalyzeTask } from "../../src/shared/aiSchemas";
+import { IMAGE_TYPES, MAX_DATA_CHARS } from "../../src/shared/limits";
 
 // POST /api/analyze — the only place an AI API key lives.
 // The browser sends one image or PDF plus a task name; the model returns structured JSON.
 // The rules engine (src/engine) turns that into numbers; the model never computes the verdict.
+// It only answers the app itself, see the same-origin check below.
 //
 // Provider: AI_PROVIDER ("openai" | "anthropic") if set, otherwise OpenAI when
 // OPENAI_API_KEY is present, otherwise Anthropic.
@@ -16,56 +18,20 @@ interface Env {
   OPENAI_API_KEY?: string;
   OPENAI_MODEL?: string;
   ANTHROPIC_API_KEY?: string;
-  ALLOWED_ORIGINS?: string;
 }
 
 const ANTHROPIC_MODEL = "claude-opus-5-5";
 const OPENAI_DEFAULT_MODEL = "gpt-6-astra";
-const MAX_BODY_BYTES = 8 * 1024 * 1024;
-const RATE_LIMIT = { windowMs: 60_000, max: 20 };
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
-
-const Confidence = z.enum(["low", "medium", "high"]);
-
-const BillResult = z.object({
-  is_energy_bill: z.boolean(),
-  annual_consumption_kwh: z.number().nullable().describe("Heating fuel consumption for one year, converted to kWh"),
-  original_value: z.number().nullable(),
-  original_unit: z.enum(["kWh", "m3", "litre", "other"]).nullable(),
-  energy_carrier: z.enum(["gas", "oil", "district", "electric"]).nullable(),
-  energy_carrier_detail: z.string().nullable().describe("e.g. natural gas, LPG, heating oil"),
-  billing_period_days: z.number().nullable(),
-  total_cost_eur: z.number().nullable(),
-  confidence: Confidence,
-  notes: z.string().describe("What was read, and anything unclear, in one or two short sentences"),
-});
-
-const RadiatorResult = z.object({
-  is_radiator_photo: z.boolean(),
-  heating_type: z.enum(["panel_radiator", "column_radiator", "underfloor_manifold", "convector", "other", "unknown"]),
-  radiator_type: z.enum(["10", "11", "20", "21", "22", "33", "unknown"]).describe("Panels + fin layers, e.g. 22"),
-  estimated_height_mm: z.number().nullable(),
-  estimated_length_mm: z.number().nullable(),
-  pipe_system_guess: z.enum(["two-pipe", "single-pipe", "unknown"]),
-  pipe_system_confidence: Confidence,
-  cues: z.array(z.string()).describe("Visual cues behind the guesses"),
-  photo_tips: z.string().nullable().describe("What photo would resolve remaining uncertainty"),
-});
-
-const OutdoorResult = z.object({
-  is_outdoor_photo: z.boolean(),
-  candidate_locations: z.array(z.string()),
-  risks: z.array(z.object({ risk: z.string(), severity: z.enum(["low", "medium", "high"]) })),
-  needs_technician: z.array(z.string()),
-});
+/** JSON envelope around the base64 payload. */
+const MAX_BODY_BYTES = MAX_DATA_CHARS + 1024;
 
 const TASKS = {
   bill: {
     schema: BillResult,
     effort: "low",
-    prompt: `Read this German energy bill (Gas/Heizöl/Fernwärme). Extract the annual heating fuel consumption.
+    prompt: `Read this German energy bill (Gas/Heizöl/Fernwärme). Extract the heating fuel consumption for the billing period as printed.
 Convert to kWh if needed: 1 litre heating oil ≈ 10 kWh, 1 m³ natural gas ≈ 10 kWh (or use the bill's own conversion factor if printed).
-If the billing period is not ~12 months, report the period length and do not extrapolate.
+Report the billing period length in days. Do not extrapolate to a year; that is done later.
 Use null for anything not visible. Never guess numbers.`,
   },
   radiator: {
@@ -88,36 +54,51 @@ Consider: distance to the house wall/boiler room, free airflow, noise towards ne
 List concrete candidate spots and installation risks you can see. Anything you cannot judge from the photo goes in needs_technician.`,
   },
 } as const;
-type TaskName = keyof typeof TASKS;
+type Task = (typeof TASKS)[AnalyzeTask];
 
-const hits = new Map<string, number[]>();
-function rateLimited(ip: string): boolean {
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < RATE_LIMIT.windowMs);
-  recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > RATE_LIMIT.max;
-}
+const isLocal = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1";
 
-function originAllowed(request: Request, env: Env): boolean {
+/** Same origin; in local dev the Vite proxy puts the page and the API on different localhost ports. */
+function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("Origin");
   if (!origin) return false;
-  const { hostname } = new URL(origin);
-  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".local")) return true;
-  if (origin === new URL(request.url).origin) return true;
-  const allowed = (env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean);
-  return allowed.includes(origin);
+  const target = new URL(request.url);
+  return origin === target.origin || (isLocal(new URL(origin).hostname) && isLocal(target.hostname));
+}
+
+/** Reads the body with a hard cap, whether or not the client sent Content-Length. */
+async function readCapped(request: Request): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let offset = 0;
+  for (const c of chunks) {
+    all.set(c, offset);
+    offset += c.byteLength;
+  }
+  return new TextDecoder().decode(all);
 }
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-type Task = (typeof TASKS)[TaskName];
 interface FileInput {
   mediaType: string;
   data: string;
 }
-type AnalyzeResult = { ok: true; result: unknown; model: string } | { ok: false; status: number; error: string };
+type AnalyzeResult = { ok: true; result: unknown } | { ok: false; status: number; error: string };
 
 function pickProvider(env: Env): "openai" | "anthropic" | null {
   if (env.AI_PROVIDER === "openai") return env.OPENAI_API_KEY ? "openai" : null;
@@ -147,7 +128,7 @@ async function analyzeWithAnthropic(apiKey: string, t: Task, file: FileInput): P
     });
     if (message.stop_reason === "refusal") return { ok: false, status: 422, error: "the model declined to analyse this file" };
     if (!message.parsed_output) return { ok: false, status: 502, error: "could not parse model output" };
-    return { ok: true, result: message.parsed_output, model: message.model };
+    return { ok: true, result: message.parsed_output };
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) return { ok: false, status: 429, error: "AI rate limit reached, try again shortly" };
     if (err instanceof Anthropic.APIError) return { ok: false, status: 502, error: `AI request failed (${err.status})` };
@@ -155,7 +136,7 @@ async function analyzeWithAnthropic(apiKey: string, t: Task, file: FileInput): P
   }
 }
 
-async function analyzeWithOpenAI(apiKey: string, model: string, task: TaskName, t: Task, file: FileInput): Promise<AnalyzeResult> {
+async function analyzeWithOpenAI(apiKey: string, model: string, task: AnalyzeTask, t: Task, file: FileInput): Promise<AnalyzeResult> {
   const dataUrl = `data:${file.mediaType};base64,${file.data}`;
   const fileItem =
     file.mediaType === "application/pdf"
@@ -169,7 +150,7 @@ async function analyzeWithOpenAI(apiKey: string, model: string, task: TaskName, 
       text: { format: zodTextFormat(t.schema, task) },
     });
     if (!response.output_parsed) return { ok: false, status: 502, error: "could not parse model output" };
-    return { ok: true, result: response.output_parsed, model: response.model };
+    return { ok: true, result: response.output_parsed };
   } catch (err) {
     if (err instanceof OpenAI.RateLimitError) return { ok: false, status: 429, error: "AI rate limit reached, try again shortly" };
     if (err instanceof OpenAI.APIError) return { ok: false, status: 502, error: `AI request failed (${err.status})` };
@@ -180,31 +161,25 @@ async function analyzeWithOpenAI(apiKey: string, model: string, task: TaskName, 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const provider = pickProvider(env);
   if (!provider) return json({ error: "no AI API key configured (OPENAI_API_KEY or ANTHROPIC_API_KEY)" }, 500);
-  if (!originAllowed(request, env)) return json({ error: "origin not allowed" }, 403);
-  if (rateLimited(request.headers.get("CF-Connecting-IP") ?? "local")) return json({ error: "too many requests" }, 429);
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return json({ error: "file too large" }, 413);
+  if (!isSameOrigin(request)) return json({ error: "origin not allowed" }, 403);
 
-  let body: { task?: string; mediaType?: string; data?: string };
+  const raw = await readCapped(request);
+  if (raw == null) return json({ error: "file too large" }, 413);
+  let parsed;
   try {
-    body = await request.json();
+    parsed = AnalyzeRequest.safeParse(JSON.parse(raw));
   } catch {
     return json({ error: "invalid JSON" }, 400);
   }
-  const { task, mediaType, data } = body;
-  if (!task || !(task in TASKS)) return json({ error: `task must be one of ${Object.keys(TASKS).join(", ")}` }, 400);
-  if (!data || data.length > MAX_BODY_BYTES) return json({ error: "missing or oversized data" }, 400);
-  const isPdf = mediaType === "application/pdf";
-  if (!isPdf && !IMAGE_TYPES.includes(mediaType as (typeof IMAGE_TYPES)[number])) {
-    return json({ error: "unsupported media type" }, 400);
+  if (!parsed.success) {
+    return json({ error: "expected {task: bill|radiator|outdoor, mediaType, data}; PDFs only for bills" }, 400);
   }
-  if (isPdf && task !== "bill") return json({ error: "PDFs are only accepted for bills" }, 400);
-
-  const name = task as TaskName;
-  const file = { mediaType: mediaType!, data };
+  const { task, mediaType, data } = parsed.data;
+  const file = { mediaType, data };
   const out =
     provider === "openai"
-      ? await analyzeWithOpenAI(env.OPENAI_API_KEY!, env.OPENAI_MODEL || OPENAI_DEFAULT_MODEL, name, TASKS[name], file)
-      : await analyzeWithAnthropic(env.ANTHROPIC_API_KEY!, TASKS[name], file);
+      ? await analyzeWithOpenAI(env.OPENAI_API_KEY!, env.OPENAI_MODEL || OPENAI_DEFAULT_MODEL, task, TASKS[task], file)
+      : await analyzeWithAnthropic(env.ANTHROPIC_API_KEY!, TASKS[task], file);
   if (!out.ok) return json({ error: out.error }, out.status);
-  return json({ task, result: out.result, model: out.model });
+  return json({ task, result: out.result });
 };

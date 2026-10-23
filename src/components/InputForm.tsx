@@ -6,6 +6,7 @@ interface Props {
 }
 
 const numOrNull = (v: string) => (v === "" ? null : Number(v));
+const boolOrNull = (v: string) => (v === "" ? null : v === "yes");
 const strOrNull = <T extends string>(v: string) => (v === "" ? null : (v as T));
 
 export function InputForm({ value: b, onChange }: Props) {
@@ -81,19 +82,18 @@ export function InputForm({ value: b, onChange }: Props) {
         </label>
         <label>
           Pipe system
-          <select value={b.pipe_system ?? ""} onChange={(e) => set("pipe_system", strOrNull(e.target.value))}>
+          <select value={b.pipe_system === "unknown" ? "" : (b.pipe_system ?? "")} onChange={(e) => set("pipe_system", strOrNull(e.target.value))}>
             <option value="">Don't know</option>
-            <option value="unknown">Unknown</option>
             <option value="two-pipe">Two-pipe</option>
             <option value="single-pipe">Single-pipe</option>
           </select>
         </label>
         <label>
-          Flow temperature (°C)
+          Flow temperature on cold days (°C)
           <input
             type="number"
             value={b.flow_temperature_c ?? ""}
-            placeholder="if known"
+            placeholder="from the boiler display, if known"
             onChange={(e) => set("flow_temperature_c", numOrNull(e.target.value))}
           />
         </label>
@@ -117,13 +117,16 @@ export function InputForm({ value: b, onChange }: Props) {
             onChange={(e) => set("persons_in_household", numOrNull(e.target.value))}
           />
         </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={b.hot_water_via_heating ?? false}
-            onChange={(e) => set("hot_water_via_heating", e.target.checked)}
-          />
-          Hot water comes from the heating
+        <label>
+          Hot water from the heating?
+          <select
+            value={b.hot_water_via_heating == null ? "" : b.hot_water_via_heating ? "yes" : "no"}
+            onChange={(e) => set("hot_water_via_heating", boolOrNull(e.target.value))}
+          >
+            <option value="">Don't know</option>
+            <option value="yes">Yes</option>
+            <option value="no">No (separate water heater)</option>
+          </select>
         </label>
         <label className="wide">
           Anything else? (insulation, wood stove, solar thermal…)

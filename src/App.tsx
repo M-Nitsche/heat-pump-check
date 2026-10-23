@@ -17,7 +17,7 @@ const EMPTY: BuildingInput = {
   pipe_system: null,
   flow_temperature_c: null,
   persons_in_household: null,
-  hot_water_via_heating: true,
+  hot_water_via_heating: null,
 };
 
 // Strip the dataset's reference answers so the engine only sees homeowner inputs.
@@ -63,7 +63,8 @@ export default function App() {
       <main>
         <section className="panel">
           <h2>Your home</h2>
-          <AiHelpers value={input} onChange={setInput} />
+          {/* Remount per example home so results from the previous home don't linger. */}
+          <AiHelpers key={presetId} value={input} onChange={setInput} />
           <InputForm value={input} onChange={setInput} />
         </section>
         <section className="panel">
