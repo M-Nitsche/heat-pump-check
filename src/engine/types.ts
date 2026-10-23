@@ -1,0 +1,120 @@
+// What we know about a home: the basic building facts, plus optional
+// facts the homeowner (or photo analysis) can add on top.
+
+export type HeatDistribution = "radiators" | "underfloor" | "mixed";
+export type EnergyCarrier = "gas" | "oil" | "district" | "electric";
+export type PipeSystem = "two-pipe" | "single-pipe" | "unknown";
+export type RenovationStatus = "unrenovated" | "partially" | "fully";
+export type RadiatorType = "10" | "11" | "20" | "21" | "22" | "33";
+
+export interface RadiatorObservation {
+  type: RadiatorType;
+  heightMm: number;
+  lengthMm: number;
+  count: number;
+  source: "photo" | "user";
+}
+
+export interface BuildingInput {
+  building_id?: string;
+  construction_year: number | null;
+  floor_area_m2: number | null;
+  renovation_status: RenovationStatus | null;
+  heat_distribution: HeatDistribution | null;
+  annual_consumption_kwh: number | null;
+  energy_carrier: EnergyCarrier | null;
+  energy_carrier_detail?: string | null;
+  radiator_info?: string | null;
+  pipe_system: PipeSystem | null;
+  flow_temperature_c: number | null;
+  persons_in_household: number | null;
+  hot_water_via_heating: boolean | null;
+  rooms?: number | null;
+  building_notes?: string | null;
+  location?: string | null;
+  radiators?: RadiatorObservation[];
+}
+
+export interface Range {
+  low: number;
+  high: number;
+}
+
+export type CheckStatus = "ok" | "info" | "unknown" | "warning" | "obstacle";
+
+export interface Check {
+  id: string;
+  status: CheckStatus;
+  title: string;
+  detail: string;
+  /** Something a technician has to verify on site. */
+  technician?: boolean;
+}
+
+export interface Assumption {
+  label: string;
+  value: string;
+  source: string;
+}
+
+export interface AreaEstimate {
+  band: string;
+  wPerM2: Range;
+  kw: Range;
+  bandReason: string;
+}
+
+export interface ConsumptionEstimate {
+  consumptionKwh: number;
+  usefulHeatKwh: number;
+  hotWaterKwh: number;
+  spaceHeatKwh: number;
+  kw: number;
+  wPerM2: number | null;
+  /** "lowerBound" when other heat sources or implausibly low values make it an underestimate. */
+  reliability: "good" | "lowerBound";
+  reliabilityReason?: string;
+}
+
+export interface HeatLoadResult {
+  area: AreaEstimate | null;
+  consumption: ConsumptionEstimate | null;
+  best: number | null;
+  range: Range | null;
+  method: "consumption" | "area" | "none";
+  methodReason: string;
+  wPerM2: number | null;
+  /** Ratio between the two estimates (max/min) when both exist. */
+  divergence: number | null;
+}
+
+export type FlowClass = "underfloor" | "le55" | "55to60" | "gt60";
+
+export interface FlowResult {
+  flowClass: FlowClass;
+  jaz: number;
+  reason: string;
+  confidence: "low" | "medium" | "high";
+}
+
+export interface CostResult {
+  todayEur: number | null;
+  heatPumpEur: number;
+  heatPumpRangeEur: Range;
+  savingsEur: number | null;
+  fuelPriceLabel: string | null;
+}
+
+export type Verdict = "green" | "yellow" | "red";
+
+export interface Assessment {
+  verdict: Verdict;
+  headline: string;
+  confidence: "low" | "medium" | "high";
+  heatLoad: HeatLoadResult;
+  flow: FlowResult;
+  costs: CostResult | null;
+  checks: Check[];
+  assumptions: Assumption[];
+  technicianChecklist: string[];
+}

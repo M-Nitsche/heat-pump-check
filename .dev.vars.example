@@ -1,0 +1,5 @@
+# Copy to .dev.vars (gitignored) for local `npm run dev:api`.
+# In Cloudflare Pages set it as an encrypted secret instead.
+ANTHROPIC_API_KEY=sk-ant-...
+# Comma-separated origins allowed to call /api (production domain); localhost is always allowed.
+ALLOWED_ORIGINS=https://example.com

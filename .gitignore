@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env*
+!.env.example
+.DS_Store
+# Personal test photos/bills stay out of git 
+data/private/
+# Machine-specific dev launcher
+.claude/launch.json
