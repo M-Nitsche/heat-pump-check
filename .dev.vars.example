@@ -1,5 +1,10 @@
 # Copy to .dev.vars (gitignored) for local `npm run dev:api`.
-# In Cloudflare Pages set it as an encrypted secret instead.
-ANTHROPIC_API_KEY=sk-ant-...
-# Comma-separated origins allowed to call /api (production domain); localhost is always allowed.
-ALLOWED_ORIGINS=https://example.com
+# In Cloudflare Pages set these as encrypted secrets instead.
+# Set one of the two keys. OpenAI is used when OPENAI_API_KEY is present,
+# unless AI_PROVIDER says otherwise.
+OPENAI_API_KEY=sk-...
+# OPENAI_MODEL=gpt-6-astra
+# ANTHROPIC_API_KEY=sk-ant-...
+# AI_PROVIDER=openai
+# Comma-separated extra origins allowed to call /api; the site's own origin and localhost always are.
+# ALLOWED_ORIGINS=https://example.com

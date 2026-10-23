@@ -1,17 +1,26 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import OpenAI from "openai";
+import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 
-// POST /api/analyze — the only place the Anthropic API key lives.
-// The browser sends one image or PDF plus a task name; Claude returns structured JSON.
-// The rules engine (src/engine) turns that into numbers; Claude never computes the verdict.
+// POST /api/analyze — the only place an AI API key lives.
+// The browser sends one image or PDF plus a task name; the model returns structured JSON.
+// The rules engine (src/engine) turns that into numbers; the model never computes the verdict.
+//
+// Provider: AI_PROVIDER ("openai" | "anthropic") if set, otherwise OpenAI when
+// OPENAI_API_KEY is present, otherwise Anthropic.
 
 interface Env {
-  ANTHROPIC_API_KEY: string;
+  AI_PROVIDER?: "openai" | "anthropic";
+  OPENAI_API_KEY?: string;
+  OPENAI_MODEL?: string;
+  ANTHROPIC_API_KEY?: string;
   ALLOWED_ORIGINS?: string;
 }
 
-const MODEL = "claude-opus-5-5";
+const ANTHROPIC_MODEL = "claude-opus-5-5";
+const OPENAI_DEFAULT_MODEL = "gpt-6-astra";
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const RATE_LIMIT = { windowMs: 60_000, max: 20 };
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
@@ -103,8 +112,74 @@ function originAllowed(request: Request, env: Env): boolean {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+type Task = (typeof TASKS)[TaskName];
+interface FileInput {
+  mediaType: string;
+  data: string;
+}
+type AnalyzeResult = { ok: true; result: unknown; model: string } | { ok: false; status: number; error: string };
+
+function pickProvider(env: Env): "openai" | "anthropic" | null {
+  if (env.AI_PROVIDER === "openai") return env.OPENAI_API_KEY ? "openai" : null;
+  if (env.AI_PROVIDER === "anthropic") return env.ANTHROPIC_API_KEY ? "anthropic" : null;
+  if (env.OPENAI_API_KEY) return "openai";
+  if (env.ANTHROPIC_API_KEY) return "anthropic";
+  return null;
+}
+
+async function analyzeWithAnthropic(apiKey: string, t: Task, file: FileInput): Promise<AnalyzeResult> {
+  const fileBlock =
+    file.mediaType === "application/pdf"
+      ? { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: file.data } }
+      : {
+          type: "image" as const,
+          source: { type: "base64" as const, media_type: file.mediaType as (typeof IMAGE_TYPES)[number], data: file.data },
+        };
+  const client = new Anthropic({ apiKey });
+  try {
+    const message = await client.beta.messages.parse({
+      model: ANTHROPIC_MODEL,
+      max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: t.effort, format: betaZodOutputFormat(t.schema) },
+      messages: [{ role: "user", content: [fileBlock, { type: "text", text: t.prompt }] }],
+    });
+    if (message.stop_reason === "refusal") return { ok: false, status: 422, error: "the model declined to analyse this file" };
+    if (!message.parsed_output) return { ok: false, status: 502, error: "could not parse model output" };
+    return { ok: true, result: message.parsed_output, model: message.model };
+  } catch (err) {
+    if (err instanceof Anthropic.RateLimitError) return { ok: false, status: 429, error: "AI rate limit reached, try again shortly" };
+    if (err instanceof Anthropic.APIError) return { ok: false, status: 502, error: `AI request failed (${err.status})` };
+    throw err;
+  }
+}
+
+async function analyzeWithOpenAI(apiKey: string, model: string, task: TaskName, t: Task, file: FileInput): Promise<AnalyzeResult> {
+  const dataUrl = `data:${file.mediaType};base64,${file.data}`;
+  const fileItem =
+    file.mediaType === "application/pdf"
+      ? { type: "input_file" as const, filename: "bill.pdf", file_data: dataUrl }
+      : { type: "input_image" as const, image_url: dataUrl, detail: "high" as const };
+  const client = new OpenAI({ apiKey });
+  try {
+    const response = await client.responses.parse({
+      model,
+      input: [{ role: "user", content: [fileItem, { type: "input_text", text: t.prompt }] }],
+      text: { format: zodTextFormat(t.schema, task) },
+    });
+    if (!response.output_parsed) return { ok: false, status: 502, error: "could not parse model output" };
+    return { ok: true, result: response.output_parsed, model: response.model };
+  } catch (err) {
+    if (err instanceof OpenAI.RateLimitError) return { ok: false, status: 429, error: "AI rate limit reached, try again shortly" };
+    if (err instanceof OpenAI.APIError) return { ok: false, status: 502, error: `AI request failed (${err.status})` };
+    throw err;
+  }
+}
+
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  if (!env.ANTHROPIC_API_KEY) return json({ error: "ANTHROPIC_API_KEY is not configured" }, 500);
+  const provider = pickProvider(env);
+  if (!provider) return json({ error: "no AI API key configured (OPENAI_API_KEY or ANTHROPIC_API_KEY)" }, 500);
   if (!originAllowed(request, env)) return json({ error: "origin not allowed" }, 403);
   if (rateLimited(request.headers.get("CF-Connecting-IP") ?? "local")) return json({ error: "too many requests" }, 429);
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return json({ error: "file too large" }, 413);
@@ -124,30 +199,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
   if (isPdf && task !== "bill") return json({ error: "PDFs are only accepted for bills" }, 400);
 
-  const t = TASKS[task as TaskName];
-  const fileBlock = isPdf
-    ? { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data } }
-    : {
-        type: "image" as const,
-        source: { type: "base64" as const, media_type: mediaType as (typeof IMAGE_TYPES)[number], data },
-      };
-
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-  try {
-    const message = await client.beta.messages.parse({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: t.effort, format: betaZodOutputFormat(t.schema) },
-      messages: [{ role: "user", content: [fileBlock, { type: "text", text: t.prompt }] }],
-    });
-    if (message.stop_reason === "refusal") return json({ error: "the model declined to analyse this file" }, 422);
-    if (!message.parsed_output) return json({ error: "could not parse model output" }, 502);
-    return json({ task, result: message.parsed_output, model: message.model });
-  } catch (err) {
-    if (err instanceof Anthropic.RateLimitError) return json({ error: "AI rate limit reached, try again shortly" }, 429);
-    if (err instanceof Anthropic.APIError) return json({ error: `AI request failed (${err.status})` }, 502);
-    throw err;
-  }
+  const name = task as TaskName;
+  const file = { mediaType: mediaType!, data };
+  const out =
+    provider === "openai"
+      ? await analyzeWithOpenAI(env.OPENAI_API_KEY!, env.OPENAI_MODEL || OPENAI_DEFAULT_MODEL, name, TASKS[name], file)
+      : await analyzeWithAnthropic(env.ANTHROPIC_API_KEY!, TASKS[name], file);
+  if (!out.ok) return json({ error: out.error }, out.status);
+  return json({ task, result: out.result, model: out.model });
 };
