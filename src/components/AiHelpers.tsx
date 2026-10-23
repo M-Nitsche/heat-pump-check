@@ -9,6 +9,16 @@ interface Props {
 
 type Status = { state: "idle" } | { state: "busy" } | { state: "error"; message: string };
 
+/** Bills often cover 11–13 months; scale to 365 days so the engine always gets a yearly value. */
+const PERIOD_TOLERANCE_DAYS = 10;
+function annualize(r: BillResult): number | null {
+  const kwh = r.annual_consumption_kwh;
+  const days = r.billing_period_days;
+  if (kwh == null) return null;
+  if (!days || Math.abs(days - 365) <= PERIOD_TOLERANCE_DAYS) return kwh;
+  return Math.round((kwh * 365) / days);
+}
+
 function UploadButton({ label, accept, onFile, status }: { label: string; accept: string; onFile: (f: File) => void; status: Status }) {
   return (
     <div className="upload">
@@ -63,7 +73,7 @@ export function AiHelpers({ value: b, onChange }: Props) {
     if (r.is_energy_bill) {
       onChange({
         ...b,
-        annual_consumption_kwh: r.annual_consumption_kwh ?? b.annual_consumption_kwh,
+        annual_consumption_kwh: annualize(r) ?? b.annual_consumption_kwh,
         energy_carrier: r.energy_carrier ?? b.energy_carrier,
         energy_carrier_detail: r.energy_carrier_detail ?? b.energy_carrier_detail,
       });
@@ -112,7 +122,11 @@ export function AiHelpers({ value: b, onChange }: Props) {
         {bill && (
           <p className={`ai-out conf-${bill.confidence}`}>
             {bill.is_energy_bill
-              ? `Read ${bill.original_value ?? "?"} ${bill.original_unit ?? ""} → ${bill.annual_consumption_kwh ?? "?"} kWh ${bill.energy_carrier_detail ?? ""} (confidence ${bill.confidence}). ${bill.notes}`
+              ? `Read ${bill.original_value ?? "?"} ${bill.original_unit ?? ""} → ${bill.annual_consumption_kwh ?? "?"} kWh ${bill.energy_carrier_detail ?? ""}${
+                  annualize(bill) !== bill.annual_consumption_kwh
+                    ? ` over ${bill.billing_period_days} days → ${annualize(bill)} kWh per year`
+                    : ""
+                } (confidence ${bill.confidence}). ${bill.notes}`
               : `This doesn't look like an energy bill. ${bill.notes}`}
           </p>
         )}
