@@ -49,3 +49,16 @@ export async function readJson(request: Request, maxBytes: number): Promise<unkn
 
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+/** Any failure as JSON with a message people can act on; never a bare platform error page. */
+export function errorResponse(err: unknown): Response {
+  const status = typeof (err as { status?: unknown })?.status === "number" ? (err as { status: number }).status : null;
+  const message = err instanceof Error ? err.message : String(err);
+  if (status === 404 || status === 410) return json({ error: "That issue no longer exists (deleted or moved). Reload the board." }, 404);
+  if (status === 401 || status === 403) return json({ error: `GitHub refused the lab token (${status}). Check GITHUB_TOKEN permissions.` }, 502);
+  if (status === 422) return json({ error: `GitHub rejected the change: ${message}` }, 422);
+  if (status != null && status >= 500) return json({ error: `GitHub is having trouble (${status}). Try again in a moment.` }, 503);
+  if (status != null) return json({ error: message }, status);
+  console.error(err);
+  return json({ error: `Server error: ${message}` }, 500);
+}
