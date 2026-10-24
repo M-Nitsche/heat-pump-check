@@ -37,6 +37,15 @@ export function currentChoice(q: ChoiceQuestion, b: BuildingInput): Choice | nul
 /** The choice that doubles as "don't know" (e.g. "Not sure"), if any. */
 export const dontKnowChoice = (q: ChoiceQuestion) => (q.dontKnow ? q.choices.find((c) => matches(c.patch, q.dontKnow as BuildingInput)) : undefined);
 
+/** Whether the answer on record is "don't know" (a stored dontKnow value counts, unless a choice doubles as it). */
+export function isDontKnow(q: Question, b: BuildingInput, p: Progress): boolean {
+  if (p.unknown.includes(q.id)) return true;
+  return q.kind === "choice" && !!q.dontKnow && !dontKnowChoice(q) && matches(q.dontKnow, b);
+}
+
+/** Forgets a "don't know" once a real value is typed in. */
+export const knownAgain = (p: Progress, id: string): Progress => (p.unknown.includes(id) ? { ...p, unknown: without(p.unknown, id) } : p);
+
 export function numberValue(q: NumberQuestion, b: BuildingInput): number | null {
   if (q.read) return q.read(b);
   const v = b[q.field];

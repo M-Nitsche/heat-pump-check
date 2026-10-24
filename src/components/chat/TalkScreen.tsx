@@ -23,9 +23,10 @@ function fieldOf(q: Question): keyof BuildingInput | undefined {
 }
 
 /** What the conversation has filled in so far, section by section, with the live result on top. */
-function LiveAnswers({ a, input, sources, progress, onReport }: { a: Assessment; input: BuildingInput; sources: Sources; progress: Progress; onReport: () => void }) {
+function LiveAnswers(props: { a: Assessment; input: BuildingInput; sources: Sources; progress: Progress; talking: boolean; onReport: () => void }) {
+  const { a, input, sources, progress, onReport } = props;
   const step = nextStep(input, progress, a);
-  const current = step.kind === "ask" ? step.question.id : null;
+  const current = props.talking && step.kind === "ask" ? step.question.id : null;
   const { answered, total } = progressOf(input, progress);
   return (
     <section className="card live">
@@ -96,7 +97,7 @@ export function TalkScreen(props: {
 
   return (
     <div className="talk">
-      <section className="card chat">
+      <section className={`card chat${connected ? " on" : ""}`}>
         <div className="chat-head">
           <div>
             <div className="kicker">Talk it through</div>
@@ -164,7 +165,7 @@ export function TalkScreen(props: {
           </>
         )}
       </section>
-      <LiveAnswers a={a} input={props.input} sources={props.sources} progress={props.progress} onReport={props.onReport} />
+      <LiveAnswers a={a} input={props.input} sources={props.sources} progress={props.progress} talking={connected} onReport={props.onReport} />
     </div>
   );
 }

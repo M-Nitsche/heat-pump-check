@@ -150,7 +150,7 @@ export default function App() {
       page = <StepPhotos key={generation} {...stepProps} outdoor={outdoor} onOutdoor={setOutdoor} />;
       break;
     case "facts":
-      page = <StepFacts key={generation} {...stepProps} openDetails={() => setDrawer(true)} />;
+      page = <StepFacts key={generation} {...stepProps} progress={progress} onProgress={setProgress} openDetails={() => setDrawer(true)} />;
       break;
     case "talk":
       page = (

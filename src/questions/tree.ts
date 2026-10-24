@@ -63,6 +63,8 @@ export interface NumberQuestion extends Base {
   units?: Unit[];
   /** Quick picks for the wizard. Each value sits inside its band; the engine only uses the band. */
   presets?: [number, string][];
+  /** The wizard shows only the quick picks, no number box. */
+  presetsOnly?: boolean;
   /** An upload that can answer this question instead. */
   upload?: AnalyzeTask;
   read?: (b: BuildingInput) => number | null;
@@ -120,7 +122,6 @@ export const QUESTIONS: Question[] = [
     section: "heating",
     kind: "choice",
     ask: "How is the heat delivered in your rooms?",
-    help: "Underfloor or ceiling heating, radiators, both, or no water system at all (stoves or night storage heaters).",
     why: "It decides the water temperature the heat pump needs. Without water pipes it's not a simple swap.",
     choices: [
       { id: "underfloor", label: "Underfloor or ceiling", patch: { heat_distribution: "underfloor" } },
@@ -286,6 +287,7 @@ export const QUESTIONS: Question[] = [
       [4, "4"],
       [5, "5+"],
     ],
+    presetsOnly: true,
     ask: "How many people live there?",
     why: "Hot water use depends on the household size.",
     when: (b) => b.hot_water_via_heating !== false,
