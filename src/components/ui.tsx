@@ -90,12 +90,6 @@ const ICONS = {
       <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
     </>
   ),
-  micOff: (
-    <>
-      <path d="M15 9.5V6a3 3 0 0 0-5.6-1.5M9 9v2a3 3 0 0 0 4.6 2.5" />
-      <path d="M5.5 11a6.5 6.5 0 0 0 10.9 4.8M18.5 11c0 .7-.1 1.4-.3 2M12 17.5V21M8.5 21h7M4 4l16 16" />
-    </>
-  ),
 };
 export type IconName = keyof typeof ICONS;
 
