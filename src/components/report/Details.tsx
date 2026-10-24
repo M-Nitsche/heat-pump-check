@@ -23,7 +23,7 @@ export function CheckRow({ c }: { c: Check }) {
   );
 }
 
-const ANSWERS: [string, keyof BuildingInput, string?][] = [
+export const ANSWERS: [string, keyof BuildingInput, string?][] = [
   ["Construction year", "construction_year"],
   ["Heated floor area", "floor_area_m2", " m²"],
   ["Renovation", "renovation_status"],
@@ -45,10 +45,11 @@ const ANSWERS: [string, keyof BuildingInput, string?][] = [
   ["Notes", "building_notes"],
 ];
 
-function show(v: BuildingInput[keyof BuildingInput], unit = ""): string | null {
+export function show(v: BuildingInput[keyof BuildingInput], unit = ""): string | null {
   if (v == null || v === "" || v === "unknown") return null;
   if (typeof v === "boolean") return v ? "yes" : "no";
-  if (typeof v === "number") return v.toLocaleString("en") + unit;
+  // Quantities get separators ("21,000 kWh"); bare numbers like a year or a count don't ("1976").
+  if (typeof v === "number") return unit ? v.toLocaleString("en") + unit : String(v);
   if (Array.isArray(v)) {
     if (!v.length) return null;
     return v.map((r) => (typeof r === "string" ? r.replace("_", " ") : `${r.count}× type ${r.type}`)).join(", ");

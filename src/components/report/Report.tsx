@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SendToInstaller } from "../../brief/SendToInstaller";
 import type { Assessment, BuildingInput, WhatIfResult } from "../../engine/types";
 import type { Scenario } from "../../engine/whatIf";
 import type { Place } from "../../lib/geocode";
@@ -58,6 +59,8 @@ export function Report(p: Props) {
           requestAnimationFrame(() => document.getElementById("next-steps")?.scrollIntoView({ behavior: "smooth", block: "start" }));
         }}
       />
+
+      <SendToInstaller input={p.input} sources={p.sources} address={p.address} outdoor={p.outdoor} />
 
       <h2 className="section-title">Why we think so</h2>
       <WhatIfSwitches options={p.options} active={p.active} onToggle={p.onToggle} outcomes={p.outcomes} base={p.base} />

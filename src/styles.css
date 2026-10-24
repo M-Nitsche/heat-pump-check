@@ -108,6 +108,7 @@ footer { border-top: 1px solid var(--border); }
 .card { padding: 36px 0; border-top: 1px solid var(--border); }
 .card .aside { font-family: system-ui, sans-serif; font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 4px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.check-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; cursor: pointer; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--radius); padding: 12px 22px; font-weight: 600;
   transition: background-color 150ms ease, box-shadow 150ms ease, transform 160ms var(--ease-out); }
 .btn:active { transform: scale(0.97); }

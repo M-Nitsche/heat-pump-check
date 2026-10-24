@@ -1,0 +1,54 @@
+/* One A4 page: on screen a sheet on the page background, on paper just the sheet. */
+.brief-page { min-height: 100vh; background: var(--bg); padding: 16px; }
+.brief-tools { max-width: 210mm; margin: 0 auto 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.brief-tools .spacer { flex: 1; }
+.brief-sheet { max-width: 210mm; margin: 0 auto; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14mm 14mm 10mm; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+.brief-sheet h1 { margin: 0; font-size: 22px; }
+.brief-sheet h2 { margin: 0 0 2px; font-size: 18px; }
+.brief-sheet h3 { margin: 0 0 6px; font-size: 14px; text-transform: none; }
+.brief-sheet p { margin: 2px 0; }
+.brief-sheet .small { font-size: 12px; }
+.brief-head { display: flex; gap: 14px; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.brief-head img { width: 64px; height: auto; }
+.brief-verdict { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius); }
+.brief-verdict.v-green { background: var(--green-bg); }
+.brief-verdict.v-yellow { background: var(--yellow-bg); }
+.brief-verdict.v-red { background: var(--red-bg); }
+.brief-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.brief-kpis > div { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
+.brief-kpis b { font-family: var(--display); font-size: 18px; }
+.brief-list { margin: 0; padding-left: 20px; display: grid; gap: 3px; }
+.brief-open { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.brief-open li { padding-left: 10px; border-left: 3px solid var(--grey); }
+.brief-open li.open-warning { border-color: var(--lamp-yellow); }
+.brief-open li.open-obstacle { border-color: var(--lamp-red); }
+.brief-answers { margin: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+.brief-answers > div { display: grid; grid-template-columns: 42% 1fr; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+.brief-answers dt { font-weight: 600; }
+.brief-answers dd { margin: 0; }
+.brief-foot { display: flex; gap: 14px; align-items: center; border-top: 1px solid var(--border); padding-top: 10px; margin-top: auto; }
+.brief-foot .qr { flex: none; width: 30mm; height: 30mm; }
+.brief-foot .qr svg { width: 100%; height: 100%; display: block; }
+
+@media (max-width: 640px) {
+  .brief-sheet { padding: 16px; }
+  .brief-kpis, .brief-answers { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body, .brief-page { background: #fff; padding: 0; }
+  .no-print { display: none !important; }
+  .brief-sheet { border: none; border-radius: 0; padding: 0; max-width: none; font-size: 11px; }
+  .brief-sheet section, .brief-foot { break-inside: avoid; }
+  .brief-sheet { gap: 8px; }
+  .brief-head { padding-bottom: 6px; }
+  .brief-head img { width: 48px; }
+  .brief-verdict { padding: 6px 10px; }
+  .brief-kpis > div { padding: 5px 8px; }
+  .brief-kpis b { font-size: 15px; }
+  .brief-answers > div { padding: 2px 0; }
+  .brief-foot { padding-top: 6px; }
+  .brief-foot .qr { width: 26mm; height: 26mm; }
+  .brief-verdict, .brief-kpis > div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
