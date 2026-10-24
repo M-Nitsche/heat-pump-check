@@ -1,7 +1,7 @@
 // Request helpers shared by all Pages Functions. They only answer
 // the app itself, see the same-origin check below.
 
-const isLocal = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1";
+export const isLocal = (hostname: string) => hostname === "localhost" || hostname === "127.0.0.1";
 
 /** Same origin; in local dev the Vite proxy puts the page and the API on different localhost ports. */
 export function isSameOrigin(request: Request): boolean {

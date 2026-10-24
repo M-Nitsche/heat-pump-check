@@ -4,12 +4,16 @@ import * as openai from "@livekit/agents-plugin-openai";
 import { fileURLToPath } from "node:url";
 import { AGENT_INSTRUCTIONS } from "../src/chat/instructions.ts";
 import { TOOL_SPECS } from "../src/chat/toolSpecs.ts";
+import { AGENT_NAME, DEV_AGENT_NAME, MAX_SESSION_MINUTES } from "../src/shared/voice.ts";
 
 // The voice and chat agent. It only talks: every tool call goes over LiveKit RPC to the
 // homeowner's browser, which holds the question tree, the answers and the rules engine.
 // So the browser's state is the single source of truth for chat, voice and the wizard.
+// `tsx agent.ts dev` on a laptop, `tsx agent.ts start` in the LiveKit Cloud container.
 
 const RPC_TIMEOUT_MS = 15_000;
+const GOODBYE_MS = 10_000;
+const dev = process.argv.includes("dev");
 
 export default defineAgent({
   entry: async (ctx: JobContext) => {
@@ -57,7 +61,15 @@ export default defineAgent({
       inputOptions: { participantIdentity: homeowner.identity },
     });
     session.generateReply({ instructions: "Begin now: call get_state, greet the homeowner in one sentence and ask the first question." });
+
+    const limit = setTimeout(() => {
+      session.generateReply({
+        instructions: `This demo conversation has reached its ${MAX_SESSION_MINUTES}-minute limit. Say so in one friendly sentence and point them to their result on screen, where every answer so far is kept.`,
+      });
+      setTimeout(() => ctx.shutdown("session time limit"), GOODBYE_MS);
+    }, MAX_SESSION_MINUTES * 60_000);
+    ctx.addShutdownCallback(async () => clearTimeout(limit));
   },
 });
 
-cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url) }));
+cli.runApp(new ServerOptions({ agent: fileURLToPath(import.meta.url), agentName: process.env.LIVEKIT_AGENT_NAME || (dev ? DEV_AGENT_NAME : AGENT_NAME) }));
