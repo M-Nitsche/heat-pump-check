@@ -171,6 +171,20 @@ footer { border-top: 1px solid var(--border); }
 .progress li.done .track i, .progress li.now .track i { transform: none; }
 @starting-style { .progress li.now .track i { transform: scaleX(0); } }
 .progress .left { white-space: nowrap; }
+.sections { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.sections li { display: inline-flex; align-items: center; gap: 4px; }
+.sections li.now { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--aqua); text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.sections li.done { color: var(--ink); }
+.sections .ico { width: 14px; height: 14px; stroke-width: 2.4; color: var(--green); }
+.nav > span { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
+.answers-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.answers-section { margin-top: 32px; }
+.answers-section h3 { font-family: var(--display); font-size: 17px; margin: 0 0 8px; }
+.answers-section ul { list-style: none; margin: 0; padding: 0; }
+.answers-section li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--border); }
+.answers-section li .open { color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+.answers-section li .open .ico { width: 14px; height: 14px; }
+@media (max-width: 520px) { .answers-section li { grid-template-columns: 1fr auto; } .answers-section li > :first-child { grid-column: 1 / -1; } }
 .qprogress { display: flex; align-items: center; gap: 14px; margin-bottom: 40px; }
 .qprogress .track { flex: 1; height: 3px; background: var(--border); overflow: hidden; }
 .qprogress .track i { display: block; height: 100%; background: var(--aqua); transform-origin: left; transition: transform 400ms var(--ease-out); }
@@ -203,6 +217,9 @@ footer { border-top: 1px solid var(--border); }
 .illu { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--ink); }
 .illu-hero { max-width: 320px; margin: 24px 0 0; }
 .illu-hero .illu { width: 100%; height: auto; }
+.illu-hero:has(.plan) { max-width: 460px; }
+.illu text { fill: var(--muted); stroke: none; font-family: system-ui, sans-serif; font-size: 9px; }
+.illu text.em { fill: var(--ink); font-weight: 600; }
 .facts { margin: 16px 0 0; padding-left: 18px; }
 .facts li + li { margin-top: 4px; }
 details.why { margin-top: 28px; font-size: 14px; }

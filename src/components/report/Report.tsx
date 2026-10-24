@@ -31,6 +31,9 @@ interface Props {
   radiatorPhotos: RadiatorEvidence[];
   outdoor: OutdoorEvidence | null;
   address: Place | null;
+  /** Questions still without an answer, and the way back to them. */
+  open: number;
+  onAnswers: () => void;
   onEdit: () => void;
 }
 
@@ -50,7 +53,7 @@ export function Report(p: Props) {
       )}
       <Hero a={a} input={p.shownInput} title={p.title} hasWhatIf={p.options.length > 0} />
       {p.address && <AreaNote address={p.address} compact />}
-      <YourAnswers a={p.base} input={p.input} sources={p.sources} bill={p.bill} radiatorPhotos={p.radiatorPhotos} outdoor={p.outdoor} onEdit={p.onEdit} />
+      <YourAnswers a={p.base} input={p.input} sources={p.sources} bill={p.bill} radiatorPhotos={p.radiatorPhotos} outdoor={p.outdoor} onEdit={p.onAnswers} />
       <Kpis a={a} input={p.shownInput} />
       <NextStep
         a={a}
@@ -59,6 +62,20 @@ export function Report(p: Props) {
           requestAnimationFrame(() => document.getElementById("next-steps")?.scrollIntoView({ behavior: "smooth", block: "start" }));
         }}
       />
+
+      <section className="card answers-cta">
+        <div>
+          <b>Your answers</b>
+          <p className="flush small">
+            {p.open
+              ? `${p.open} question${p.open > 1 ? "s" : ""} still open. Each answer makes this result more precise.`
+              : "Check or change what you told us."}
+          </p>
+        </div>
+        <button type="button" className={`btn${p.open ? "" : " ghost"}`} onClick={p.onAnswers}>
+          {p.open ? `Answer ${p.open} more` : "See your answers"}
+        </button>
+      </section>
 
       <SendToInstaller input={p.input} sources={p.sources} address={p.address} outdoor={p.outdoor} />
 

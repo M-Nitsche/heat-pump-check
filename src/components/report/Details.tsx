@@ -42,6 +42,7 @@ export const ANSWERS: [string, keyof BuildingInput, string?][] = [
   ["Spot for the outdoor unit", "outdoor_space"],
   ["Close to the neighbours", "outdoor_near_neighbours"],
   ["Boiler age", "boiler_age_years", " years"],
+  ["Solar panels (PV)", "solar_pv"],
   ["Notes", "building_notes"],
 ];
 

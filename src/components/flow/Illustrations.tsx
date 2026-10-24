@@ -215,16 +215,23 @@ const ILLUSTRATIONS = {
       <circle cx={60} cy={34} r={2} fill="currentColor" />
     </>
   ),
-  outdoor: (
+  "pv-yes": (
     <>
       {ground}
-      <path d="M10 72V20h22v52" />
-      <path d="M14 28h10v10H14z" />
-      <rect x={44} y={50} width={28} height={22} rx={2} fill={fill} />
-      <circle cx={54} cy={61} r={7} />
-      <path d="M44 72c0-22 10-34 30-34" strokeDasharray="3 4" stroke={accent} />
-      <circle cx={96} cy={36} r={4} />
-      <path d="M96 40v18M88 48h16M96 58l-5 14M96 58l5 14" />
+      <rect x={34} y={42} width={52} height={30} />
+      <path d="M26 44L60 16L94 44" />
+      <path d="M62 20l26 22M66 23v9l18 15M74 30l-14 12M80 35l-14 12" stroke={accent} />
+      <path d="M52 56h8v16h-8z" />
+      <circle cx={100} cy={16} r={6} stroke={accent} />
+    </>
+  ),
+  "pv-planned": (
+    <>
+      {ground}
+      <rect x={34} y={42} width={52} height={30} />
+      <path d="M26 44L60 16L94 44" />
+      <path d="M62 20l26 22M66 23v9l18 15" stroke={accent} strokeDasharray="3 3" />
+      <path d="M52 56h8v16h-8z" />
     </>
   ),
   "dont-know": (
@@ -252,6 +259,37 @@ export function AreaHouse({ step }: { step: number }) {
     <svg viewBox="0 0 120 80" className="illu" aria-hidden>
       {ground}
       {house(x, 72 - h, w, h, 8 + step * 3, fill)}
+    </svg>
+  );
+}
+
+/**
+ * Top view of the outdoor spot: your house with the unit on its wall, the property line and the
+ * neighbour's window. No number on the distance on purpose: the rules differ by place.
+ */
+export function OutdoorPlan() {
+  return (
+    <svg viewBox="0 0 260 140" className="illu plan" role="img" aria-label="Top view: the outdoor unit beside your house, a few metres from the property line and the neighbour's window">
+      {/* Your house, roof ridge across the middle */}
+      <rect x={14} y={20} width={92} height={96} fill={fill} />
+      <path d="M14 68h92" />
+      <text x={60} y={50} textAnchor="middle">Your house</text>
+      {/* Outdoor unit on the side wall */}
+      <rect x={108} y={82} width={16} height={10} rx={1.5} fill={accent} stroke="none" />
+      <text x={110} y={106}>outdoor unit</text>
+      {/* Distance from the unit to the neighbour's window */}
+      <path d="M130 87h70M134 83l-4 4 4 4M196 83l4 4-4 4" strokeWidth={1.5} />
+      <text x={154} y={78} textAnchor="middle" className="em">
+        a few metres
+      </text>
+      {/* Property line */}
+      <path d="M186 6v122" strokeDasharray="5 5" strokeWidth={1.5} />
+      <text x={186} y={138} textAnchor="middle">property line</text>
+      {/* Neighbour's house with a window facing you */}
+      <rect x={204} y={32} width={54} height={84} />
+      <path d="M204 78v18" stroke={accent} strokeWidth={5} strokeLinecap="butt" />
+      <text x={231} y={58} textAnchor="middle">Neighbour</text>
+      <text x={212} y={110}>window</text>
     </svg>
   );
 }

@@ -9,6 +9,7 @@ export type RenovationStatus = "unrenovated" | "partially" | "fully";
 export type RadiatorType = "10" | "11" | "20" | "21" | "22" | "33";
 export type OutdoorSpace = "yes" | "unsure" | "no";
 export type OtherHeatSource = "wood_stove" | "solar_thermal";
+export type SolarPv = "yes" | "planned" | "no";
 
 export interface RadiatorObservation {
   type: RadiatorType;
@@ -46,6 +47,8 @@ export interface BuildingInput {
   /** Heat sources besides the boiler; [] means none. */
   other_heat_sources?: OtherHeatSource[] | null;
   boiler_age_years?: number | null;
+  /** Solar panels for electricity. Shown as context only: we have no sourced figure for what they save. */
+  solar_pv?: SolarPv | null;
 }
 
 export interface Range {

@@ -15,9 +15,11 @@ export interface Progress {
   reviewed: string[];
   /** The homeowner chose to go on after a no-go. */
   pastNoGo: boolean;
+  /** Skipped for now: not answered, not asked again until the homeowner comes back to them. */
+  later: string[];
 }
 
-export const NO_PROGRESS: Progress = { unknown: [], done: [], reviewed: [], pastNoGo: false };
+export const NO_PROGRESS: Progress = { unknown: [], done: [], reviewed: [], pastNoGo: false, later: [] };
 
 /** The answer value that means "don't know" (or "skip" for an upload). */
 export const DONT_KNOW = "dont_know";
@@ -97,14 +99,24 @@ export type Step =
   | { kind: "ask"; question: Question }
   | { kind: "done" };
 
-export function nextStep(b: BuildingInput, p: Progress, a: Assessment = assess(b)): Step {
+/** "core": only the questions that decide the result; "all": core first, then the details. */
+export type Pass = "core" | "all";
+
+/** Questions still to ask in this pass, most important first; skipped ones wait until asked for. */
+export function openQuestions(b: BuildingInput, p: Progress, pass: Pass = "all"): Question[] {
+  const open = QUESTIONS.filter((q) => applies(q, b) && !isAnswered(q, b, p) && !p.later.includes(q.id));
+  const core = open.filter((q) => q.core);
+  return pass === "core" ? core : [...core, ...open.filter((q) => !q.core)];
+}
+
+export function nextStep(b: BuildingInput, p: Progress, a: Assessment = assess(b), pass: Pass = "all"): Step {
   const obstacles = a.checks.filter((c) => c.status === "obstacle");
   if (obstacles.length && !p.pastNoGo) return { kind: "no_go", checks: obstacles };
   const review = REVIEWS.find((r) => !p.reviewed.includes(r.id) && a.checks.some((c) => c.id === r.check));
   if (review) {
     return { kind: "review", review, questions: review.questions.map(questionById).filter((q): q is Question => !!q && applies(q, b)) };
   }
-  const q = QUESTIONS.find((x) => applies(x, b) && !isAnswered(x, b, p));
+  const [q] = openQuestions(b, p, pass);
   return q ? { kind: "ask", question: q } : { kind: "done" };
 }
 
@@ -148,10 +160,11 @@ export function applyAnswer(b: BuildingInput, p: Progress, ans: Answer): Applied
   const said = (text: string) => `${q.label}: ${text}`;
 
   if (ans.value === DONT_KNOW || ans.value === null) {
-    const progress = q.kind === "upload" ? { ...p, done: withId(p.done, q.id) } : { ...p, unknown: withId(p.unknown, q.id) };
+    const answered = { ...p, later: without(p.later, q.id) };
+    const progress = q.kind === "upload" ? { ...answered, done: withId(p.done, q.id) } : { ...answered, unknown: withId(p.unknown, q.id) };
     return { ok: true, question: q, patch: clearPatch(q, b), progress, saved: said(q.kind === "upload" ? "skipped" : "don't know") };
   }
-  const progress = { ...p, unknown: without(p.unknown, q.id) };
+  const progress = { ...p, unknown: without(p.unknown, q.id), later: without(p.later, q.id) };
 
   switch (q.kind) {
     case "number": {
@@ -186,6 +199,9 @@ export function applyAnswer(b: BuildingInput, p: Progress, ans: Answer): Applied
   }
 }
 
+/** Puts a question aside without an answer; it comes back when the homeowner asks for it. */
+export const markLater = (p: Progress, id: string): Progress => ({ ...p, later: withId(p.later, id) });
+
 /** Marks an upload question as handled once its file was read. */
-export const markDone = (p: Progress, id: string): Progress => ({ ...p, done: withId(p.done, id) });
+export const markDone = (p: Progress, id: string): Progress => ({ ...p, done: withId(p.done, id), later: without(p.later, id) });
 export const markReviewed = (p: Progress, id: string): Progress => ({ ...p, reviewed: withId(p.reviewed, id) });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { devBuildings, evalBuildings } from "../data";
 import { assess } from "../engine/assess";
 import type { BuildingInput } from "../engine/types";
-import { applyAnswer, DONT_KNOW, isAnswered, nextStep, NO_PROGRESS, progressOf, type Answer, type Progress } from "./flow";
+import { applyAnswer, DONT_KNOW, isAnswered, markLater, nextStep, NO_PROGRESS, openQuestions, progressOf, type Answer, type Progress } from "./flow";
 import { QUESTIONS, SECTIONS } from "./tree";
 
 const EMPTY: BuildingInput = {
@@ -152,4 +152,42 @@ describe("the example homes", () => {
       expect(progressOf(b, NO_PROGRESS).answered).toBeLessThan(progressOf(b, NO_PROGRESS).total);
     });
   }
+});
+
+describe("important questions first", () => {
+  const core = [
+    { question_id: "carrier", value: "gas" },
+    { question_id: "delivery", value: "radiators" },
+    { question_id: "outdoor_space", value: "yes" },
+  ];
+  it("asks every core question before any detail", () => {
+    const { b, p } = run(core);
+    expect(ask(b, p)).toBe("year");
+    const ids = openQuestions(b, p).map((q) => q.id);
+    const firstDetail = ids.findIndex((id) => !QUESTIONS.find((q) => q.id === id)!.core);
+    expect(ids.slice(0, firstDetail)).toEqual(["year", "renovation", "area", "consumption"]);
+  });
+  it("the core pass is done once the core questions are answered", () => {
+    const { b, p } = run([...core, { question_id: "year", value: 1985 }, { question_id: "renovation", value: "some" }, { question_id: "area", value: 140 }, { question_id: "consumption", value: 30000 }]);
+    expect(nextStep(b, p, undefined, "core").kind).toBe("done");
+    expect(ask(b, p)).toBe("outdoor_photo");
+  });
+  it("skipped questions wait, and come back as open once answered or asked for", () => {
+    const { b, p } = run(core);
+    const later = markLater(p, "year");
+    expect(ask(b, later)).toBe("renovation");
+    expect(openQuestions(b, later).map((q) => q.id)).not.toContain("year");
+    const r = applyAnswer(b, later, { question_id: "year", value: 1990 });
+    expect(r.ok && r.progress.later).toEqual([]);
+  });
+});
+
+describe("solar panels question", () => {
+  it("is a detail in the money section, asked after the core questions", () => {
+    const pv = QUESTIONS.find((q) => q.id === "pv")!;
+    expect(pv.section).toBe("money");
+    expect(pv.core).toBeUndefined();
+    const r = applyAnswer(EMPTY, NO_PROGRESS, { question_id: "pv", value: "planned" });
+    expect(r.ok && r.patch).toEqual({ solar_pv: "planned" });
+  });
 });

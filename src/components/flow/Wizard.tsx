@@ -5,7 +5,7 @@ import type { AssumedInputs, BuildingInput } from "../../engine/types";
 import type { FieldSource, Sources } from "../../lib/sources";
 import { Icon } from "../ui";
 
-export type Screen = "intro" | "address" | "questions" | "talk" | "report" | "calibration";
+export type Screen = "intro" | "address" | "questions" | "answers" | "talk" | "report" | "calibration";
 // The questions have their own progress bar (Questions.tsx); this bar only frames the address step.
 export const STEPS: Screen[] = ["address", "questions"];
 const STEP_NAMES = ["Address", "Questions"];

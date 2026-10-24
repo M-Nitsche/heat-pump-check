@@ -8,19 +8,23 @@ import {
   dontKnowChoice,
   DONT_KNOW,
   isDontKnow,
+  applies,
+  isAnswered,
   markDone,
+  markLater,
   markReviewed,
   nextStep,
   numberValue,
-  progressOf,
+  openQuestions,
   type AnswerValue,
+  type Pass,
   type Progress,
   type Step,
 } from "../../questions/flow";
-import { questionById, type ChoiceQuestion, type MultiQuestion, type NumberQuestion, type Question, type UploadQuestion } from "../../questions/tree";
+import { QUESTIONS, SECTIONS, questionById, type ChoiceQuestion, type MultiQuestion, type NumberQuestion, type Question, type UploadQuestion } from "../../questions/tree";
 import { SourceBadge } from "../SourceBadge";
 import { Icon, Seg } from "../ui";
-import { AreaHouse, Illustration, type IllustrationName } from "./Illustrations";
+import { AreaHouse, Illustration, OutdoorPlan, type IllustrationName } from "./Illustrations";
 import { BillUpload, OutdoorUpload, RadiatorUpload, type Outdoor } from "./Uploads";
 
 // The questionnaire from src/questions/tree.ts, one question per screen. The order, skips,
@@ -34,9 +38,14 @@ export interface QuestionsProps {
   progress: Progress;
   setProgress: (p: Progress) => void;
   edit: (patch: Partial<BuildingInput>, source: FieldSource) => void;
-  /** Leave the questions: back to the address step, or on to the result. */
+  /** "core" for the first walk-through, "all" to go on with the details. */
+  pass: Pass;
+  /** Ask just this one question (from the answers overview), then go back there. */
+  only?: string;
+  /** Leave the questions: back to the address step, on to the result, or to the answers overview. */
   onBack: () => void;
   onDone: () => void;
+  onOverview: () => void;
   bill: BillEvidence | null;
   onBill: (b: BillEvidence) => void;
   outdoor: Outdoor | null;
@@ -61,9 +70,17 @@ const CHOICE_ILLU: Record<string, IllustrationName> = {
   "renovation.full": "reno-walls",
   "hot_water.yes": "hot-water-yes",
   "hot_water.no": "hot-water-no",
+  "pv.yes": "pv-yes",
+  "pv.planned": "pv-planned",
+  "pv.no": "reno-none",
 };
 /** One larger picture above the answers. */
-const QUESTION_ILLU: Record<string, IllustrationName> = { outdoor_space: "outdoor", flow_temp: "thermometer", radiator_photo: "rad-panel" };
+const QUESTION_ILLU: Record<string, ReactNode> = {
+  outdoor_space: <OutdoorPlan />,
+  neighbours: <OutdoorPlan />,
+  flow_temp: <Illustration name="thermometer" />,
+  radiator_photo: <Illustration name="rad-panel" />,
+};
 
 /**
  * Wizard-only quick picks for questions the tree asks as plain numbers. Each value sits inside
@@ -116,11 +133,16 @@ const dontKnowCard = <T,>(value: T, withPicture: boolean): Card<T> => ({ value, 
 
 interface FrameProps {
   progress?: { n: number; total: number };
+  /** The questionnaire's sections in this pass, so people see where they are. */
+  sections?: { id: string; title: string; state: "done" | "now" | "next" }[];
   title: string;
   hint?: ReactNode;
   why?: string;
   onBack: () => void;
+  /** "Answer later": leave the question open and move on. */
+  onLater?: () => void;
   next?: { label?: string; onClick: () => void; disabled?: boolean };
+  extra?: { label: string; onClick: () => void };
   children?: ReactNode;
 }
 
@@ -128,6 +150,16 @@ function Frame(props: FrameProps) {
   const p = props.progress;
   return (
     <>
+      {props.sections && (
+        <ol className="sections" aria-label="Sections">
+          {props.sections.map((x) => (
+            <li key={x.id} className={x.state} aria-current={x.state === "now" ? "step" : undefined}>
+              {x.state === "done" && <Icon name="check" />}
+              {x.title}
+            </li>
+          ))}
+        </ol>
+      )}
       {p && (
         <div className="qprogress" aria-label={`Question ${p.n} of ${p.total}`}>
           <span className="track" aria-hidden>
@@ -153,38 +185,75 @@ function Frame(props: FrameProps) {
             <Icon name="back" />
             Back
           </button>
-          {props.next && (
-            <button type="button" className="btn" disabled={props.next.disabled} onClick={props.next.onClick}>
-              {props.next.label ?? "Continue"}
-            </button>
-          )}
+          <span>
+            {props.onLater && (
+              <button type="button" className="btn ghost" onClick={props.onLater}>
+                Answer later
+              </button>
+            )}
+            {props.extra && (
+              <button type="button" className="btn ghost" onClick={props.extra.onClick}>
+                {props.extra.label}
+              </button>
+            )}
+            {props.next && (
+              <button type="button" className="btn" disabled={props.next.disabled} onClick={props.next.onClick}>
+                {props.next.label ?? "Continue"}
+              </button>
+            )}
+          </span>
         </div>
       </section>
     </>
   );
 }
 
+const minutes = (questions: number) => (questions <= 3 ? "under a minute" : `about ${Math.ceil(questions / 4)} min`);
+
 export function Questions(props: QuestionsProps) {
-  const { input: b, progress } = props;
+  const { input: b, progress, only } = props;
+  // Core questions first; the details only when the homeowner asks for them.
+  const [pass, setPass] = useState<Pass>(props.pass);
   // Questions shown so far, for Back. `revisit` is set while looking at an earlier one again.
   const [history, setHistory] = useState<string[]>([]);
   const [revisit, setRevisit] = useState<string | null>(null);
 
-  const step: Step = revisit ? { kind: "ask", question: questionById(revisit)! } : nextStep(b, progress);
-  const { answered, total } = progressOf(b, progress);
+  const shownId = revisit ?? only;
+  const step: Step = shownId ? { kind: "ask", question: questionById(shownId)! } : nextStep(b, progress, undefined, pass);
 
-  function save(q: Question, patch: Partial<BuildingInput>, p: Progress, source: FieldSource = "you") {
-    props.edit(patch, source);
-    props.setProgress(p);
+  // This pass's questions, for the progress bar and the section bar.
+  const inPass = QUESTIONS.filter((q) => applies(q, b) && (pass === "all" || q.core));
+  const settled = (q: Question) => isAnswered(q, b, progress) || progress.later.includes(q.id);
+  const total = inPass.length;
+  const answered = inPass.filter(settled).length;
+  const current = step.kind === "ask" ? step.question.section : null;
+  const sections = SECTIONS.filter((x) => inPass.some((q) => q.section === x.id)).map((x) => ({
+    id: x.id,
+    title: x.title,
+    state: x.id === current ? ("now" as const) : inPass.filter((q) => q.section === x.id).every(settled) ? ("done" as const) : ("next" as const),
+  }));
+
+  function leave(q: Question) {
     setHistory((h) => (h.includes(q.id) ? h : [...h, q.id]));
     setRevisit(null);
     window.scrollTo({ top: 0 });
+    if (only) props.onOverview();
+  }
+  function save(q: Question, patch: Partial<BuildingInput>, p: Progress, source: FieldSource = "you") {
+    props.edit(patch, source);
+    props.setProgress(p);
+    leave(q);
   }
   function answer(q: Question, value: AnswerValue, extra?: { unit?: string; source?: FieldSource }) {
     const r = applyAnswer(b, progress, { question_id: q.id, value, unit: extra?.unit });
     if (r.ok) save(q, r.patch, r.progress, value === DONT_KNOW ? "you" : (extra?.source ?? "you"));
   }
+  function later(q: Question) {
+    props.setProgress(markLater(progress, q.id));
+    leave(q);
+  }
   function back() {
+    if (only) return props.onOverview();
     const cur = step.kind === "ask" ? step.question.id : null;
     const i = cur ? history.indexOf(cur) : -1;
     const prev = i >= 0 ? history[i - 1] : history.at(-1);
@@ -195,7 +264,29 @@ export function Questions(props: QuestionsProps) {
   }
 
   if (step.kind === "done") {
-    return <Frame title="That's everything" hint="Thanks. Your result is ready." onBack={back} next={{ label: "Show my result", onClick: props.onDone }} />;
+    const more = openQuestions(b, progress).length;
+    const skipped = progress.later.filter((id) => applies(questionById(id)!, b)).length;
+    if (pass === "core" && more) {
+      return (
+        <Frame
+          sections={sections}
+          title="Your first result is ready"
+          hint={`That's what decides the result. ${more} more questions (${minutes(more)}) make it more precise: radiators, hot water, neighbours. Answer them now, or later from your result.`}
+          onBack={back}
+          extra={{ label: `Answer ${more} more`, onClick: () => setPass("all") }}
+          next={{ label: "Show my result", onClick: props.onDone }}
+        />
+      );
+    }
+    return (
+      <Frame
+        sections={sections}
+        title="That's everything"
+        hint={skipped ? `Thanks. You put ${skipped} question${skipped > 1 ? "s" : ""} aside; you'll find ${skipped > 1 ? "them" : "it"} under "Your answers" in the result.` : "Thanks. Your result is ready."}
+        onBack={back}
+        next={{ label: "Show my result", onClick: props.onDone }}
+      />
+    );
   }
 
   if (step.kind === "no_go") {
@@ -244,7 +335,15 @@ export function Questions(props: QuestionsProps) {
   const q = step.question;
   const shared = {
     props,
-    frame: { progress: { n: Math.min(answered + 1, total), total }, title: q.ask, hint: q.help, why: q.why, onBack: back },
+    frame: {
+      sections: only ? undefined : sections,
+      progress: only ? undefined : { n: Math.min(answered + 1, total), total },
+      title: q.ask,
+      hint: q.help,
+      why: q.why,
+      onBack: back,
+      onLater: only ? undefined : () => later(q),
+    },
     answer,
     save,
   };
@@ -269,12 +368,8 @@ interface ScreenProps<Q extends Question> {
 }
 
 function Hero({ q }: { q: Question }) {
-  const name = QUESTION_ILLU[q.id];
-  return name ? (
-    <div className="illu-hero">
-      <Illustration name={name} />
-    </div>
-  ) : null;
+  const picture = QUESTION_ILLU[q.id];
+  return picture ? <div className="illu-hero">{picture}</div> : null;
 }
 
 /** The upload that can answer this question instead. */
@@ -426,7 +521,7 @@ function MultiScreen({ q, props, frame, answer }: ScreenProps<MultiQuestion>) {
 function UploadScreen({ q, props, frame, save }: ScreenProps<UploadQuestion>) {
   const sent = q.answered?.(props.input) ?? (q.task === "outdoor" && props.outdoor != null);
   return (
-    <Frame {...frame} next={{ label: sent ? "Continue" : "Skip", onClick: () => save(q, {}, markDone(props.progress, q.id)) }}>
+    <Frame {...frame} onLater={undefined} next={{ label: sent ? "Continue" : "Skip", onClick: () => save(q, {}, markDone(props.progress, q.id)) }}>
       <Hero q={q} />
       <Fallback q={q} props={props} />
     </Frame>

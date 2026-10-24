@@ -403,6 +403,15 @@ function contextChecks(b: BuildingInput, s: Signals, ignored: string[]): Check[]
       detail: "Boilers usually last 20 to 25 years, so yours is due for replacement soon anyway: a good moment to compare a heat pump with a new boiler.",
     });
   }
+  if (b.solar_pv === "yes" || b.solar_pv === "planned") {
+    checks.push({
+      id: "pv",
+      status: "info",
+      title: b.solar_pv === "yes" ? "Solar panels can power part of the heat pump" : "Planned solar panels can power part of the heat pump",
+      detail:
+        "Mostly in spring and autumn: in winter, when the heat pump works hardest, there is little sun. We don't count it in the running costs, so yours may come out lower than shown.",
+    });
+  }
   if (b.energy_carrier === "district") {
     checks.push({
       id: "district",

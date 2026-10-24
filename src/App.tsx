@@ -6,6 +6,7 @@ import { AnswersDrawer } from "./components/AnswersDrawer";
 import { ConversationDock, TalkScreen } from "./components/chat/TalkScreen";
 import { Calibration } from "./components/Calibration";
 import { StepAddress } from "./components/flow/StepAddress";
+import { Answers, unanswered } from "./components/flow/Answers";
 import { Questions } from "./components/flow/Questions";
 import { Intro, type Screen } from "./components/flow/Wizard";
 import { Report } from "./components/report/Report";
@@ -16,7 +17,7 @@ import { assess } from "./engine/assess";
 import type { BuildingInput } from "./engine/types";
 import { applyScenarios, scenarioOptions, whatIf } from "./engine/whatIf";
 import { loadExamples } from "./examples";
-import { markDone, NO_PROGRESS, type Progress } from "./questions/flow";
+import { markDone, NO_PROGRESS, type Pass, type Progress } from "./questions/flow";
 import type { AnalyzeTask } from "./shared/aiSchemas";
 import type { Place } from "./lib/geocode";
 import { sourcesOf, withSource, type FieldSource, type Sources } from "./lib/sources";
@@ -65,6 +66,8 @@ export default function App() {
   const [generation, setGeneration] = useState(0);
   // Where the conversation stands in the question tree ("don't know"s, uploads done, reviews raised).
   const [progress, setProgress] = useState<Progress>(NO_PROGRESS);
+  // How the questions open: the core walk-through, the details, or one question from the overview.
+  const [asking, setAsking] = useState<{ pass: Pass; only?: string; from: Screen; n: number }>({ pass: "core", from: "address", n: 0 });
   const voiceAvailable = useVoiceAvailable();
 
   useEffect(() => {
@@ -88,6 +91,13 @@ export default function App() {
     setSources((s) => withSource(s, patch as BuildingInput, Object.keys(patch) as (keyof BuildingInput)[], source));
   }, []);
   const closeDrawer = useCallback(() => setDrawer(false), []);
+  const ask = useCallback(
+    (how: { pass: Pass; only?: string; from: Screen }) => {
+      setAsking((cur) => ({ ...how, n: cur.n + 1 }));
+      go("questions");
+    },
+    [go],
+  );
   const addRadiatorPhoto = useCallback((e: Omit<RadiatorEvidence, "id">) => setRadiatorPhotos((cur) => [...cur, { ...e, id: Date.now() }]), []);
   const setBill = useCallback((next: BillEvidence | null) => {
     setBillState((cur) => {
@@ -132,6 +142,7 @@ export default function App() {
     setOutdoor(null);
     setAddress(null);
     setProgress(NO_PROGRESS);
+    setAsking((cur) => ({ pass: "core", from: "address", n: cur.n + 1 }));
     setGeneration((g) => g + 1);
   }
 
@@ -149,7 +160,10 @@ export default function App() {
     case "intro":
       page = (
         <Intro
-          onStart={() => go("address")}
+          onStart={() => {
+            setAsking((cur) => ({ pass: "core", from: "address", n: cur.n + 1 }));
+            go("address");
+          }}
           onTalk={voiceAvailable ? () => go("talk") : undefined}
           onExample={() => {
             loadHome(DEMO_ID);
@@ -164,14 +178,17 @@ export default function App() {
     case "questions":
       page = (
         <Questions
-          key={generation}
+          key={`${generation}-${asking.n}`}
+          pass={asking.pass}
+          only={asking.only}
+          onOverview={() => go("answers")}
           input={input}
           sources={sources}
           assumed={base.assumedInputs}
           progress={progress}
           setProgress={setProgress}
           edit={edit}
-          onBack={() => go("address")}
+          onBack={() => go(asking.from)}
           onDone={() => go("report")}
           bill={bill}
           onBill={setBill}
@@ -179,6 +196,22 @@ export default function App() {
           onOutdoor={setOutdoor}
           onRadiatorUsed={addRadiatorPhoto}
           onRadiatorsCleared={() => setRadiatorPhotos([])}
+        />
+      );
+      break;
+    case "answers":
+      page = (
+        <Answers
+          input={input}
+          progress={progress}
+          onEdit={(id) => ask({ pass: "all", only: id, from: "answers" })}
+          onAnswerOpen={() => {
+            // Questions put aside come back now that the homeowner asks for them.
+            setProgress((p) => ({ ...p, later: [] }));
+            ask({ pass: "all", from: "answers" });
+          }}
+          onResult={() => go("report")}
+          onEditAll={() => setDrawer(true)}
         />
       );
       break;
@@ -213,6 +246,8 @@ export default function App() {
           radiatorPhotos={radiatorPhotos}
           outdoor={outdoor}
           address={address}
+          open={unanswered(input, progress).length}
+          onAnswers={() => go("answers")}
           onEdit={() => setDrawer(true)}
         />
       );
@@ -278,8 +313,8 @@ export default function App() {
           <img src={logo} alt="" width={690} height={409} />
           <nav className="foot-links small" aria-label="Result actions">
             {screen === "report" && (
-              <button type="button" className="link" onClick={() => setDrawer(true)}>
-                Edit answers
+              <button type="button" className="link" onClick={() => go("answers")}>
+                Your answers
               </button>
             )}
             <button

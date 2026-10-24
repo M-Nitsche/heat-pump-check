@@ -17,7 +17,7 @@ export interface Section {
 export const SECTIONS: Section[] = [
   { id: "heating", title: "Heating today" },
   { id: "outdoor", title: "Outdoor space" },
-  { id: "demand", title: "Heat demand" },
+  { id: "demand", title: "Your home" },
   { id: "radiators", title: "Radiators" },
   { id: "money", title: "Money" },
 ];
@@ -50,6 +50,11 @@ interface Base {
   why: string;
   /** Only asked when this holds, e.g. radiator questions only with radiators. */
   when?: (b: BuildingInput) => boolean;
+  /**
+   * Asked first, before any detail question: what decides the colour and the heat pump size, and
+   * what most homeowners can answer on the spot. The rest only sharpens the result.
+   */
+  core?: true;
 }
 
 export interface NumberQuestion extends Base {
@@ -103,6 +108,7 @@ export const QUESTIONS: Question[] = [
   // 1. Heating today
   {
     id: "carrier",
+    core: true,
     label: "Heating fuel",
     section: "heating",
     kind: "choice",
@@ -118,6 +124,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: "delivery",
+    core: true,
     label: "Heat delivery",
     section: "heating",
     kind: "choice",
@@ -134,6 +141,7 @@ export const QUESTIONS: Question[] = [
   // 2. Outdoor space
   {
     id: "outdoor_space",
+    core: true,
     label: "Spot for the outdoor unit",
     section: "outdoor",
     kind: "choice",
@@ -174,6 +182,7 @@ export const QUESTIONS: Question[] = [
   // 3. Heat demand
   {
     id: "year",
+    core: true,
     label: "Year built",
     section: "demand",
     kind: "number",
@@ -188,6 +197,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: "renovation",
+    core: true,
     label: "Renovation",
     section: "demand",
     kind: "choice",
@@ -202,6 +212,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: "area",
+    core: true,
     label: "Heated living space",
     section: "demand",
     kind: "number",
@@ -241,6 +252,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: "consumption",
+    core: true,
     label: "Yearly consumption",
     section: "demand",
     kind: "number",
@@ -389,6 +401,20 @@ export const QUESTIONS: Question[] = [
     ask: "How old is your current boiler, roughly?",
     why: "If it's due for replacement anyway, now is a good moment to compare.",
   },
+  {
+    id: "pv",
+    label: "Solar panels (PV)",
+    section: "money",
+    kind: "choice",
+    ask: "Do you have solar panels that make electricity (PV)?",
+    help: "Panels that heat water (solar thermal) don't count here; they're asked under other heat sources.",
+    why: "A heat pump runs on electricity, so your own solar power can cover part of it, mostly in spring and autumn.",
+    choices: [
+      { id: "yes", label: "Yes", patch: { solar_pv: "yes" } },
+      { id: "planned", label: "Planned", patch: { solar_pv: "planned" } },
+      { id: "no", label: "No", patch: { solar_pv: "no" } },
+    ],
+  },
 ];
 
 /** Engine checks that send the conversation back to earlier questions once, to double-check. */
@@ -403,13 +429,13 @@ export const REVIEWS: Review[] = [
   {
     id: "consumption-high",
     check: "contradiction-high",
-    say: "The bill is much higher than typical for a house of this age and size. Let's double-check the floor area and whether all heated rooms are counted.",
+    say: "Your yearly consumption is much higher than typical for a house of this age and size. Let's double-check the floor area and whether all heated rooms are counted.",
     questions: ["area", "all_rooms_heated"],
   },
   {
     id: "consumption-low",
     check: "contradiction-low",
-    say: "The bill is lower than typical for this house. Was it a full year with the house fully lived in, and is the number the whole year's consumption?",
+    say: "Your yearly consumption is lower than typical for a house of this age and size. That can be right, for example in a well-kept or attached house. Was it a full year with the house lived in as usual, and does the number cover the whole year, hot water included?",
     questions: ["consumption"],
   },
 ];

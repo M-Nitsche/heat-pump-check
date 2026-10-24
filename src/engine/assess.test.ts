@@ -230,3 +230,16 @@ describe("question-flow additions", () => {
     expect(assess(base).technicianChecklist.join(" ")).toContain("indoor unit");
   });
 });
+
+describe("solar panels", () => {
+  it("adds a note for existing or planned PV but never changes the colour or the costs", () => {
+    const without = assess(base);
+    for (const pv of ["yes", "planned"] as const) {
+      const a = assess({ ...base, solar_pv: pv });
+      expect(a.checks.find((c) => c.id === "pv")?.status).toBe("info");
+      expect(a.verdict).toBe(without.verdict);
+      expect(a.costs).toEqual(without.costs);
+    }
+    expect(assess({ ...base, solar_pv: "no" }).checks.some((c) => c.id === "pv")).toBe(false);
+  });
+});
