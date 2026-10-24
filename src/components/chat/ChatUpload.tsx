@@ -6,12 +6,12 @@ import { radiatorPatch, useAnalyze, type OutdoorResult, type RadiatorResult } fr
 import type { AnalyzeTask } from "../../shared/aiSchemas";
 import type { Outdoor } from "../flow/StepPhotos";
 import { PRIVACY_HINT } from "../flow/Wizard";
-import { DropButton } from "../ui";
+import { DropButton, type IconName } from "../ui";
 
-const LOOK: Record<AnalyzeTask, { icon: string; title: string; hint: string; accept: string }> = {
-  bill: { icon: "📄", title: "Your energy bill", hint: "annual bill, photo or PDF", accept: "image/*,application/pdf" },
-  radiator: { icon: "📷", title: "A radiator", hint: "side view with valve and pipes", accept: "image/*" },
-  outdoor: { icon: "🌳", title: "The outdoor spot", hint: "garden, wall or roof", accept: "image/*" },
+const LOOK: Record<AnalyzeTask, { icon: IconName; title: string; hint: string; accept: string }> = {
+  bill: { icon: "bill", title: "Your energy bill", hint: "annual bill, photo or PDF", accept: "image/*,application/pdf" },
+  radiator: { icon: "camera", title: "A radiator", hint: "side view with valve and pipes", accept: "image/*" },
+  outdoor: { icon: "unit", title: "The outdoor spot", hint: "garden, side wall or flat roof", accept: "image/*" },
 };
 
 export interface UploadHandlers {
