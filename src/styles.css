@@ -357,7 +357,7 @@ th { font-weight: 600; width: 38%; }
 .mic.on { background: var(--aqua); box-shadow: 0 0 0 calc(var(--level, 0) * 12px) color-mix(in srgb, var(--aqua) 35%, transparent); transition: background-color 150ms ease, box-shadow 90ms linear, transform 160ms var(--ease-out); }
 .chat-foot { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 14px; }
 .ptt-hint { margin: 10px 0 0; color: var(--muted); }
-.ptt-hint.on { color: var(--ink); font-weight: 600; }
+.ptt-hint.on { color: var(--ink); }
 .chat-foot .link { color: var(--muted); }
 .chat-foot .device { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
 .chat-foot .device select { max-width: 220px; padding: 4px 8px; font-size: 13px; }

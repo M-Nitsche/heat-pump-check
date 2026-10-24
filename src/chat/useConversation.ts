@@ -22,8 +22,6 @@ const TRANSCRIPTION_TOPIC = "lk.transcription";
 const HEARD_LEVEL = 0.015;
 /** If the mic has picked up nothing this long while the agent listens, we say so. */
 const QUIET_MS = 8000;
-/** Keeps the mic open this long after "done", so the last word isn't cut off. */
-const END_TURN_TAIL_MS = 300;
 const CHAT_TOPIC = "lk.chat";
 let seq = 0;
 const nextId = () => `m${++seq}`;
@@ -48,9 +46,8 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const [agentState, setAgentState] = useState<AgentState>("idle");
   const [messages, setMessages] = useState<Message[]>([]);
-  /** A push-to-talk turn is open: set on the tap itself, so the button reacts at once. */
-  const [talking, setTalking] = useState(false);
-  const talkingRef = useRef(false);
+  /** The microphone is live (not muted). */
+  const [live, setLive] = useState(false);
   const [muted, setMuted] = useState(false);
   /** The homeowner chose to talk (not only type), so the screen explains tap to talk. */
   const [voice, setVoice] = useState(false);
@@ -61,8 +58,6 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
   const room = useRef<Room | null>(null);
   const lkRef = useRef<typeof import("livekit-client") | null>(null);
   const meter = useRef<(() => void) | null>(null);
-  /** Whether the open turn picked up any sound at all. */
-  const turnHeard = useRef(false);
   /** Made during a tap, so the browser lets it run; a context made later may stay suspended and read silence. */
   const audioCtx = useRef<AudioContext | null>(null);
   const agentStateRef = useRef<AgentState>("idle");
@@ -106,11 +101,14 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     const timer = setInterval(() => {
       const v = m.read();
       setLevel(v);
-      if (v > HEARD_LEVEL) heard = turnHeard.current = true;
+      if (v > HEARD_LEVEL) heard = true;
       if (heard || agentStateRef.current !== "listening") return;
       quietFor += 100;
+      // Silence while the agent waits: usually Chrome reading a device that sends nothing (e.g. Teams' virtual mic).
       if (quietFor === QUIET_MS) {
-        push({ id: nextId(), from: "app", note: "We can't hear anything from your microphone. If you're talking, pick another microphone below or check your computer's sound input settings." });
+        void micLabel().then((label) =>
+          push({ id: nextId(), from: "app", note: `We can't hear anything from ${label}. If you're talking, pick another microphone below, or check your computer's sound input (device and input volume).` }),
+        );
       }
     }, 100);
     meter.current = () => {
@@ -133,8 +131,7 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     stopMeter();
     setDevices([]);
     setVoice(false);
-    talkingRef.current = false;
-    setTalking(false);
+    setLive(false);
     for (const el of audio.current) el.remove();
     audio.current = [];
     setAgentState("idle");
@@ -208,7 +205,10 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
         setStatus({ state: "error", message: (e as Error).message });
         return;
       }
-      if (withMic && (await micOn())) setVoice(true);
+      if (withMic && (await micOn())) {
+        setVoice(true);
+        startMeter();
+      }
     },
     // micOn only uses refs and stable setters, so it needn't be a dependency.
     [stop, upsert],
@@ -220,9 +220,8 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     if (!r) return false;
     if (r.localParticipant.isMicrophoneEnabled) return true;
     try {
-      // The mic stays open for the whole voice session: a track that is muted when the agent
-      // subscribes never delivers audio, and the turn RPCs below decide what counts anyway.
       await r.localParticipant.setMicrophoneEnabled(true);
+      setLive(true);
       await refreshDevices();
       return true;
     } catch {
@@ -267,39 +266,21 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     [push],
   );
 
-  /**
-   * Push to talk: the mic only sends while a turn is open, and closing it tells the agent to answer.
-   * Voice detection can't tell the homeowner from a busy room, so the turn is theirs to end.
-   */
+  /** Mutes or unmutes the microphone; while it's live the agent hears everything and answers when the homeowner pauses. */
   const toggleMic = useCallback(async () => {
-    if (!room.current) return;
+    const r = room.current;
+    if (!r) return;
     wakeAudio();
-    if (!talkingRef.current) {
-      talkingRef.current = true;
-      setTalking(true);
-      if (!(await micOn())) {
-        talkingRef.current = false;
-        setTalking(false);
-        return;
-      }
+    if (r.localParticipant.isMicrophoneEnabled) {
+      await r.localParticipant.setMicrophoneEnabled(false);
+      setLive(false);
+      stopMeter();
+      return;
+    }
+    if (await micOn()) {
       setVoice(true);
-      turnHeard.current = false;
-      // Drops whatever the open mic picked up before this tap.
-      await toAgent("start_turn");
       startMeter();
-      return;
     }
-    talkingRef.current = false;
-    setTalking(false);
-    await new Promise((done) => setTimeout(done, END_TURN_TAIL_MS));
-    stopMeter();
-    if (turnHeard.current) {
-      await toAgent("end_turn");
-      return;
-    }
-    // A turn of pure silence: the browser is reading a microphone that delivers nothing.
-    await toAgent("cancel_turn");
-    push({ id: nextId(), from: "app", note: `We didn't hear anything in that turn: the browser got only silence from ${await micLabel()}. Pick another microphone below, or check your computer's sound input (device and input volume).` });
   }, []);
 
   const selectDevice = useCallback(async (id: string) => {
@@ -307,7 +288,7 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     if (!r) return;
     await r.switchActiveDevice("audioinput", id);
     setDeviceId(id);
-    if (talkingRef.current) startMeter();
+    if (r.localParticipant.isMicrophoneEnabled) startMeter();
   }, []);
 
   const toggleMute = useCallback(() => {
@@ -336,7 +317,7 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     [],
   );
 
-  return { status, agentState, messages, micOn: talking, voice, muted, level, devices, deviceId, start, stop, sendText, toggleMic, toggleMute, selectDevice, notify, showUpload };
+  return { status, agentState, messages, micOn: live, voice, muted, level, devices, deviceId, start, stop, sendText, toggleMic, toggleMute, selectDevice, notify, showUpload };
 }
 
 export type Conversation = ReturnType<typeof useConversation>;

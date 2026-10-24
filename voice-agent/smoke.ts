@@ -5,16 +5,14 @@ import { TOOL_SPECS } from "../src/chat/toolSpecs.ts";
 import { NO_PROGRESS } from "../src/questions/flow.ts";
 
 // Voice end to end without a microphone: joins like the browser does (token from the local
-// /api/voice/token, so the laptop agent heat-pump-check-dev answers), takes a push-to-talk
-// turn with one synthesized sentence and prints what the agent heard and which tools it called.
+// /api/voice/token, so the laptop agent heat-pump-check-dev answers), says one synthesized
+// sentence hands-free and prints what the agent heard and which tools it called.
 // Needs `npm run voice` and `npm run dev:api` running. Costs one short text-to-speech call.
 //   npx tsx smoke.ts "We heat with gas and have radiators."
 //   npx tsx smoke.ts --noisy      (background chatter under and after the sentence, like a busy room)
 
 const args = process.argv.slice(2);
 const NOISY = args.includes("--noisy");
-/** Like the browser: mic published muted before the agent joins, unmuted only during the turn. */
-const MUTED_BETWEEN = args.includes("--muted-between");
 const SAY = args.find((a) => !a.startsWith("--")) ?? "We heat with natural gas, and we have radiators in every room.";
 const CHATTER = "So then we took the train back, and honestly the coffee there was terrible, but the talk after lunch was really good, did you see the demo with the robot arm?";
 const RATE = 24_000;
@@ -64,29 +62,18 @@ const source = new AudioSource(RATE, 1);
 const track = LocalAudioTrack.createAudioTrack("microphone", source);
 const opts = new TrackPublishOptions();
 opts.source = TrackSource.SOURCE_MICROPHONE;
-if (MUTED_BETWEEN) {
-  await room.localParticipant!.publishTrack(track, opts);
-  track.mute();
-}
 log("connected; waiting for the greeting");
 await sleep(9000);
-if (!MUTED_BETWEEN) await room.localParticipant!.publishTrack(track, opts);
-const agentId = [...room.remoteParticipants.values()].find((p) => p.identity.startsWith("agent"))?.identity;
-if (!agentId) throw new Error("no agent in the room");
-const rpc = (method: string) => room.localParticipant!.performRpc({ destinationIdentity: agentId, method, payload: "" });
+await room.localParticipant!.publishTrack(track, opts);
 const play = async (chunk: Int16Array) => {
   for (let i = 0; i + FRAME <= chunk.length; i += FRAME) await source.captureFrame(new AudioFrame(chunk.slice(i, i + FRAME), RATE, 1, FRAME));
 };
-await rpc("start_turn");
-if (MUTED_BETWEEN) track.unmute();
-log(`speaking (push to talk${NOISY ? ", busy room" : ""}${MUTED_BETWEEN ? ", muted between turns" : ""}): "${SAY}"`);
+log(`speaking${NOISY ? " (busy room)" : ""}: "${SAY}"`);
 await play(pcm);
-await play(mix(new Int16Array(RATE / 2), pcm.length));
-if (MUTED_BETWEEN) track.mute();
-await rpc("end_turn");
-log("turn ended; the room keeps talking");
-await play(mix(new Int16Array(RATE * 4), pcm.length + RATE / 2));
-await sleep(15000);
+// A pause (with the room still talking in --noisy), so the agent's turn detection can end the turn.
+await play(mix(new Int16Array(RATE * 4), pcm.length));
+log("done speaking; waiting for the agent");
+await sleep(12000);
 log("answers saved:", JSON.stringify(Object.fromEntries(Object.entries(state.input).filter(([, v]) => v != null))));
 await room.disconnect();
 process.exit(0);

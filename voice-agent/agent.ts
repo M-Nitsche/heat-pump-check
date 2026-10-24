@@ -14,6 +14,7 @@ import { AGENT_NAME, DEV_AGENT_NAME, MAX_SESSION_MINUTES } from "../src/shared/v
 
 const RPC_TIMEOUT_MS = 15_000;
 const GOODBYE_MS = 10_000;
+const MIC_LOG_MS = 10_000;
 const dev = process.argv.includes("dev");
 
 export default defineAgent({
@@ -46,25 +47,21 @@ export default defineAgent({
       llm: new openai.realtime.RealtimeModel({
         model: process.env.OPENAI_REALTIME_MODEL || undefined,
         voice: process.env.OPENAI_REALTIME_VOICE || undefined,
-        // Push to talk (below): the browser decides when a turn ends, not the model's voice detection.
+        // Hands-free: the model's own turn detection decides when the homeowner has finished.
         // No server-side noise reduction: the browser already suppresses noise, and "near_field"
         // filtered out a laptop mic's voice at arm's length (empty transcripts).
-        turnDetection: null,
       }),
-      // Demos happen in loud rooms, where voice detection keeps hearing "speech" from the background,
-      // so a turn never ends and nothing gets answered. The homeowner taps to talk and taps when done.
-      turnDetection: "manual",
       maxToolSteps: 6,
     });
 
-    // How much audio each turn carried and how loud, to tell a silent or muffled mic from a recognition problem.
-    const turn = { open: false, seconds: 0, sumSq: 0, samples: 0 };
+    // The homeowner's mic level in the log every few seconds, to tell a silent input device
+    // (level 0.0000, e.g. Chrome reading Teams' virtual mic) from a recognition problem.
+    const mic = { seconds: 0, sumSq: 0, samples: 0 };
     const measure = async (track: RemoteTrack) => {
       for await (const frame of new AudioStream(track)) {
-        if (!turn.open) continue;
-        turn.seconds += frame.samplesPerChannel / frame.sampleRate;
-        for (const v of frame.data) turn.sumSq += (v / 32768) ** 2;
-        turn.samples += frame.data.length;
+        mic.seconds += frame.samplesPerChannel / frame.sampleRate;
+        for (const v of frame.data) mic.sumSq += (v / 32768) ** 2;
+        mic.samples += frame.data.length;
       }
     };
     const isMic = (track: RemoteTrack, identity: string) => identity === homeowner.identity && track.kind === TrackKind.KIND_AUDIO;
@@ -72,25 +69,12 @@ export default defineAgent({
       if (isMic(track, p.identity)) void measure(track);
     });
     for (const pub of homeowner.trackPublications.values()) if (pub.track && isMic(pub.track, homeowner.identity)) void measure(pub.track);
-
-    me.registerRpcMethod("start_turn", async () => {
-      console.log(`[turn] started by ${homeowner.identity}`);
-      Object.assign(turn, { open: true, seconds: 0, sumSq: 0, samples: 0 });
-      session.interrupt();
-      session.clearUserTurn();
-      return "ok";
-    });
-    me.registerRpcMethod("end_turn", async () => {
-      turn.open = false;
-      const level = Math.sqrt(turn.sumSq / Math.max(1, turn.samples));
-      console.log(`[turn] ended by ${homeowner.identity}: ${turn.seconds.toFixed(1)} s of audio, level ${level.toFixed(4)}`);
-      session.commitUserTurn();
-      return "ok";
-    });
-    me.registerRpcMethod("cancel_turn", async () => {
-      session.clearUserTurn();
-      return "ok";
-    });
+    const micLog = setInterval(() => {
+      if (!mic.samples) return;
+      console.log(`[mic] ${homeowner.identity}: ${mic.seconds.toFixed(1)} s, level ${Math.sqrt(mic.sumSq / mic.samples).toFixed(4)}`);
+      Object.assign(mic, { seconds: 0, sumSq: 0, samples: 0 });
+    }, MIC_LOG_MS);
+    ctx.addShutdownCallback(async () => clearInterval(micLog));
 
     // The browser tells the agent about things that happen outside the conversation, e.g. an upload that was read.
     me.registerRpcMethod("app_event", async (data) => {
