@@ -50,14 +50,19 @@ export function BillUpload(props: { edit: Edit; bill: BillEvidence | null; onBil
 export function RadiatorUpload(props: {
   input: BuildingInput;
   edit: Edit;
+  /** Photos already used in the result, shown so it's clear they were saved. */
+  saved?: RadiatorEvidence[];
   /** Keep the photo and the fields it filled in, for "Where your answers come from". */
   onRadiatorUsed?: (e: Omit<RadiatorEvidence, "id">) => void;
   onRadiatorsCleared?: () => void;
 }) {
   const { input, edit } = props;
+  const saved = props.saved ?? [];
   const ai = useAnalyze("radiator");
   const [radiator, setRadiator] = useState<{ r: RadiatorResult; preview?: string } | null>(null);
   const [count, setCount] = useState(1);
+  // Once something is saved, the big upload box gives way to a small "add another" button.
+  const [adding, setAdding] = useState(false);
 
   async function onFile(f: File) {
     const out = await ai.run(f);
@@ -70,12 +75,66 @@ export function RadiatorUpload(props: {
     props.onRadiatorUsed?.({ ...radiator, count, usedFor: Object.keys(patch) as (keyof BuildingInput)[] });
     setRadiator(null);
     setCount(1);
+    setAdding(false);
+  }
+  function clearAll() {
+    edit({ radiators: [] }, "photo");
+    props.onRadiatorsCleared?.();
   }
 
   const r = radiator?.r;
+  const hasSaved = saved.length > 0 || !!input.radiators?.length;
+  const showDrop = !hasSaved || adding || ai.status.state !== "idle" || !!radiator;
   return (
     <div className="upload">
-      <DropButton icon="camera" title="Take a photo of a radiator" hint="from the side, with the valve and pipes" accept="image/*" capture status={ai.status} onFile={onFile} />
+      {hasSaved && (
+        <div className="saved">
+          <b className="saved-head">
+            <Icon name="check" />
+            Saved in your result
+          </b>
+          {saved.length ? (
+            <ul>
+              {saved.map((p) => (
+                <li key={p.id}>
+                  {p.preview && <img src={p.preview} alt="" />}
+                  <span>
+                    {p.r.radiator_type === "unknown" ? "Radiator, type unclear" : `Type ${p.r.radiator_type}`}
+                    {usableSize(p.r) ? `, about ${p.r.estimated_height_mm} × ${p.r.estimated_length_mm} mm` : ""}
+                    <span className="small muted">
+                      {" "}
+                      · {p.count} radiator{p.count > 1 ? "s" : ""} like this
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="small flush">{input.radiators!.map((x) => `${x.count}× type ${x.type}`).join(", ")}</p>
+          )}
+          <p className="small flush">
+            {!showDrop && (
+              <button type="button" className="link" onClick={() => setAdding(true)}>
+                + Add another radiator type
+              </button>
+            )}{" "}
+            <button type="button" className="link muted-link" onClick={clearAll}>
+              Remove all
+            </button>
+          </p>
+        </div>
+      )}
+      {showDrop && (
+        <DropButton
+          icon="camera"
+          title={hasSaved ? "Photo of another radiator type" : "Take a photo of a radiator"}
+          hint="from the side, with the valve and pipes"
+          accept="image/*"
+          capture
+          status={ai.status}
+          onFile={onFile}
+        />
+      )}
       {r && (
         <div className={`read${r.is_radiator_photo ? "" : " warn"}`}>
           {radiator.preview && <img src={radiator.preview} alt="Your radiator" />}
@@ -102,21 +161,6 @@ export function RadiatorUpload(props: {
           </div>
         </div>
       )}
-      {!!input.radiators?.length && (
-        <p className="small">
-          Photographed: {input.radiators.map((x) => `${x.count}× type ${x.type}`).join(", ")}.{" "}
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              edit({ radiators: [] }, "photo");
-              props.onRadiatorsCleared?.();
-            }}
-          >
-            clear
-          </button>
-        </p>
-      )}
     </div>
   );
 }
@@ -124,7 +168,7 @@ export function RadiatorUpload(props: {
 export type Outdoor = OutdoorEvidence;
 
 /** Advice only: the reading lists possible spots and risks, the homeowner still answers the question. */
-export function OutdoorUpload({ outdoor, onOutdoor }: { outdoor: Outdoor | null; onOutdoor: (o: Outdoor) => void }) {
+export function OutdoorUpload({ outdoor, onOutdoor, standalone }: { outdoor: Outdoor | null; onOutdoor: (o: Outdoor) => void; /** On its own screen, not as help under a question. */ standalone?: boolean }) {
   const ai = useAnalyze("outdoor");
   async function onFile(f: File) {
     const out = await ai.run(f);
@@ -132,7 +176,15 @@ export function OutdoorUpload({ outdoor, onOutdoor }: { outdoor: Outdoor | null;
   }
   return (
     <div className="upload">
-      <DropButton icon="unit" title="Not sure? Take a photo" hint="of the garden or wall where it could go" accept="image/*" capture status={ai.status} onFile={onFile} />
+      <DropButton
+        icon="unit"
+        title={standalone ? (outdoor ? "Take another photo" : "Take a photo of the spot") : "Not sure? Take a photo"}
+        hint="of the garden or wall where it could go"
+        accept="image/*"
+        capture
+        status={ai.status}
+        onFile={onFile}
+      />
       {outdoor && (
         <div className={`read${outdoor.r.is_outdoor_photo ? "" : " warn"}`}>
           {outdoor.preview && <img src={outdoor.preview} alt="Your garden or wall" />}
@@ -141,7 +193,7 @@ export function OutdoorUpload({ outdoor, onOutdoor }: { outdoor: Outdoor | null;
               <>
                 <b>Possible spots:</b> {outdoor.r.candidate_locations.join("; ") || "none found"}.
                 {!!outdoor.r.risks.length && <div className="small">To check: {outdoor.r.risks.map((x) => x.risk).join("; ")}.</div>}
-                <div className="small muted">This is a hint from the photo. Please still pick an answer above.</div>
+                <div className="small muted">{standalone ? "A hint from the photo; the technician checks the spot on site." : "This is a hint from the photo. Please still pick an answer above."}</div>
               </>
             ) : (
               <>This doesn't look like the outside of a house or garden.</>

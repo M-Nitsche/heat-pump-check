@@ -50,6 +50,8 @@ export interface QuestionsProps {
   onBill: (b: BillEvidence) => void;
   outdoor: Outdoor | null;
   onOutdoor: (o: Outdoor) => void;
+  /** Radiator photos already used, so the photo screen can show them as saved. */
+  radiatorPhotos?: RadiatorEvidence[];
   onRadiatorUsed?: (e: Omit<RadiatorEvidence, "id">) => void;
   onRadiatorsCleared?: () => void;
 }
@@ -385,9 +387,9 @@ function Hero({ q }: { q: Question }) {
 function Fallback({ q, props }: { q: Question; props: QuestionsProps }) {
   const task = q.kind === "upload" ? q.task : q.kind === "choice" || q.kind === "number" ? q.upload : undefined;
   if (task === "radiator") {
-    return <RadiatorUpload input={props.input} edit={props.edit} onRadiatorUsed={props.onRadiatorUsed} onRadiatorsCleared={props.onRadiatorsCleared} />;
+    return <RadiatorUpload input={props.input} edit={props.edit} saved={props.radiatorPhotos} onRadiatorUsed={props.onRadiatorUsed} onRadiatorsCleared={props.onRadiatorsCleared} />;
   }
-  if (task === "outdoor") return <OutdoorUpload outdoor={props.outdoor} onOutdoor={props.onOutdoor} />;
+  if (task === "outdoor") return <OutdoorUpload outdoor={props.outdoor} onOutdoor={props.onOutdoor} standalone={q.kind === "upload"} />;
   return null;
 }
 

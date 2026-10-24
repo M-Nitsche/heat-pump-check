@@ -232,6 +232,14 @@ details.why p { margin: 8px 0 0; max-width: 60ch; }
   .opts, .opts.compact { grid-template-columns: 1fr 1fr; gap: 8px; }
   .opt { padding: 10px 10px 12px; font-size: 13px; }
 }
+.saved { margin-top: 24px; padding: 16px 18px; border-radius: var(--radius); background: var(--green-bg); }
+.saved-head { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+.saved-head .ico { width: 18px; height: 18px; stroke-width: 2.4; }
+.saved ul { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+.saved li { display: flex; gap: 12px; align-items: center; font-size: 14px; }
+.saved li img { width: 56px; height: 42px; object-fit: cover; border-radius: 4px; flex: none; }
+.saved .muted-link { color: var(--muted); }
+.saved p.small { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .q { margin: 28px 0; }
 .q label, .q .label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; font-size: 14px; margin-bottom: 10px; }
 .q input { color: var(--text); padding: 11px 14px; width: 180px; }

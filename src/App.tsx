@@ -195,6 +195,7 @@ export default function App() {
           outdoor={outdoor}
           onOutdoor={setOutdoor}
           onRadiatorUsed={addRadiatorPhoto}
+          radiatorPhotos={radiatorPhotos}
           onRadiatorsCleared={() => setRadiatorPhotos([])}
         />
       );
