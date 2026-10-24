@@ -30,7 +30,7 @@ export function StepBill(props: StepProps & { bill: BillResult | null; onBill: (
 
   return (
     <StepFrame
-      step={0}
+      step="bill"
       title="Upload your last annual heating bill"
       intro="Photo or PDF. We only need the consumption, the fuel and the billing period."
       go={props.go}

@@ -33,7 +33,7 @@ export function StepPhotos(props: StepProps & { outdoor: Outdoor | null; onOutdo
   const r = radiator?.r;
   return (
     <StepFrame
-      step={1}
+      step="photos"
       title="Show us a radiator and its pipes"
       intro="From the side, with the valve and the pipes visible. One photo per radiator type is enough."
       go={props.go}

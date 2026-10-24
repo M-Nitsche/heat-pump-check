@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { Assessment, BuildingInput, WhatIfResult } from "../../engine/types";
 import type { Scenario } from "../../engine/whatIf";
+import type { Place } from "../../lib/geocode";
 import type { Sources } from "../../lib/sources";
+import { AreaNote } from "../flow/StepAddress";
 import type { Outdoor } from "../flow/StepPhotos";
 import { Card } from "../ui";
 import { CostBars, FlowScale, LoadStrip } from "./Charts";
@@ -24,6 +26,7 @@ interface Props {
   onResetWhatIf: () => void;
   outcomes: WhatIfResult;
   outdoor: Outdoor | null;
+  address: Place | null;
   onEdit: () => void;
 }
 
@@ -42,6 +45,7 @@ export function Report(p: Props) {
         </div>
       )}
       <Hero a={a} sources={p.sources} input={p.input} title={p.title} />
+      {p.address && <AreaNote address={p.address} compact />}
       <Kpis a={a} />
       <NextStep
         a={a}
