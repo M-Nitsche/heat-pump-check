@@ -8,17 +8,20 @@ import type { Assessment, BuildingInput, WhatIf, WhatIfResult } from "./types";
 // change at a time. Scenarios only set inputs the engine already understands, so every
 // outcome comes from the same rules as the real result; nothing here adds new numbers.
 
-interface Scenario {
+export interface Scenario {
   id: string;
   kind: WhatIf["kind"];
   title: string;
+  /** One line on what it means in practice. */
+  detail: string;
   apply: (b: BuildingInput) => BuildingInput;
 }
 
 /** Below this yearly difference a cost change isn't worth showing. */
 const MIN_COST_DELTA_EUR = 10;
 
-function scenariosFor(b: BuildingInput, a: Assessment): Scenario[] {
+/** Hypothetical changes that make sense for this home, given its current result. */
+export function scenarioOptions(b: BuildingInput, a: Assessment): Scenario[] {
   const out: Scenario[] = [];
   if (!b.heat_distribution || b.heat_distribution === "underfloor") return out;
 
@@ -27,6 +30,7 @@ function scenariosFor(b: BuildingInput, a: Assessment): Scenario[] {
       id: "convert-pipes",
       kind: "upgrade",
       title: "The single-pipe loop is converted to two-pipe",
+      detail: "A larger job that the technician plans",
       apply: (x) => ({ ...x, pipe_system: "two-pipe" }),
     });
   } else if (b.pipe_system !== "two-pipe") {
@@ -34,6 +38,7 @@ function scenariosFor(b: BuildingInput, a: Assessment): Scenario[] {
       id: "confirm-two-pipe",
       kind: "check",
       title: "A technician confirms a two-pipe system",
+      detail: "Each radiator has its own supply and return pipe",
       apply: (x) => ({ ...x, pipe_system: "two-pipe" }),
     });
   }
@@ -46,6 +51,7 @@ function scenariosFor(b: BuildingInput, a: Assessment): Scenario[] {
       id: "upgrade-radiators",
       kind: "upgrade",
       title: `Larger radiators in the coldest rooms make ${EFFICIENT_FLOW_C} °C enough`,
+      detail: "Usually only the rooms that warm up last",
       apply: atEfficientFlow,
     });
   } else if (!observed && (tooHot || a.flow.flowClass === "le55")) {
@@ -53,6 +59,7 @@ function scenariosFor(b: BuildingInput, a: Assessment): Scenario[] {
       id: "flow-test",
       kind: "check",
       title: `Your ${EFFICIENT_FLOW_C} °C test passes: every room stays warm`,
+      detail: `Boiler set to ${EFFICIENT_FLOW_C} °C for a few cold days`,
       apply: atEfficientFlow,
     });
   }
@@ -91,7 +98,7 @@ const changes = (w: WhatIf, base: Assessment) =>
   Math.abs(w.heatPumpDeltaEur ?? 0) >= MIN_COST_DELTA_EUR;
 
 export function whatIf(b: BuildingInput, base: Assessment = assess(b)): WhatIfResult {
-  const applicable = scenariosFor(b, base);
+  const applicable = scenarioOptions(b, base);
   const scenarios = applicable
     .map((s) => outcome(s.id, s.kind, s.title, assess(s.apply(b)), base))
     .filter((w) => changes(w, base));
@@ -108,4 +115,9 @@ export function whatIf(b: BuildingInput, base: Assessment = assess(b)): WhatIfRe
       : null;
 
   return { scenarios, combined, remaining: final.verdict === "green" ? [] : blockers(all, final) };
+}
+
+/** The input with the given scenarios applied, in option order. */
+export function applyScenarios(b: BuildingInput, options: Scenario[], ids: string[]): BuildingInput {
+  return options.filter((o) => ids.includes(o.id)).reduce((x, o) => o.apply(x), b);
 }

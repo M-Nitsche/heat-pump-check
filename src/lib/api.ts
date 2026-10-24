@@ -18,7 +18,10 @@ export async function analyze<T extends AnalyzeTask>(
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ task, mediaType: payload.mediaType, data: payload.data }),
   });
-  if (res.status === 404) throw new Error("AI service not running. Start it with `npm run dev:api`.");
+  // 404: no Functions deployed; 502–504: the local proxy can't reach `npm run dev:api`.
+  if (res.status === 404 || (res.status >= 502 && res.status <= 504)) {
+    throw new Error("Reading files isn't available right now, so please type the values in instead. (Developers: start the AI service with `npm run dev:api`.)");
+  }
   // A login page or proxy error answers with HTML, not JSON.
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
