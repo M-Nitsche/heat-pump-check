@@ -175,7 +175,7 @@ export function TalkScreen(props: {
               </p>
             )}
             <div className="chat-foot small">
-              {conv.micOn && conv.devices.length > 1 && (
+              {conv.voice && conv.devices.length > 1 && (
                 <label className="device">
                   Microphone
                   <select value={conv.deviceId ?? ""} onChange={(e) => void conv.selectDevice(e.target.value)}>

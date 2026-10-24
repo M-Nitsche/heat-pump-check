@@ -13,6 +13,8 @@ import { NO_PROGRESS } from "../src/questions/flow.ts";
 
 const args = process.argv.slice(2);
 const NOISY = args.includes("--noisy");
+/** Like the browser: mic published muted before the agent joins, unmuted only during the turn. */
+const MUTED_BETWEEN = args.includes("--muted-between");
 const SAY = args.find((a) => !a.startsWith("--")) ?? "We heat with natural gas, and we have radiators in every room.";
 const CHATTER = "So then we took the train back, and honestly the coffee there was terrible, but the talk after lunch was really good, did you see the demo with the robot arm?";
 const RATE = 24_000;
@@ -58,14 +60,17 @@ for (const spec of TOOL_SPECS) {
     return JSON.stringify(out.reply);
   });
 }
-log("connected; waiting for the greeting");
-await sleep(9000);
-
 const source = new AudioSource(RATE, 1);
 const track = LocalAudioTrack.createAudioTrack("microphone", source);
 const opts = new TrackPublishOptions();
 opts.source = TrackSource.SOURCE_MICROPHONE;
-await room.localParticipant!.publishTrack(track, opts);
+if (MUTED_BETWEEN) {
+  await room.localParticipant!.publishTrack(track, opts);
+  track.mute();
+}
+log("connected; waiting for the greeting");
+await sleep(9000);
+if (!MUTED_BETWEEN) await room.localParticipant!.publishTrack(track, opts);
 const agentId = [...room.remoteParticipants.values()].find((p) => p.identity.startsWith("agent"))?.identity;
 if (!agentId) throw new Error("no agent in the room");
 const rpc = (method: string) => room.localParticipant!.performRpc({ destinationIdentity: agentId, method, payload: "" });
@@ -73,9 +78,11 @@ const play = async (chunk: Int16Array) => {
   for (let i = 0; i + FRAME <= chunk.length; i += FRAME) await source.captureFrame(new AudioFrame(chunk.slice(i, i + FRAME), RATE, 1, FRAME));
 };
 await rpc("start_turn");
-log(`speaking (push to talk${NOISY ? ", busy room" : ""}): "${SAY}"`);
+if (MUTED_BETWEEN) track.unmute();
+log(`speaking (push to talk${NOISY ? ", busy room" : ""}${MUTED_BETWEEN ? ", muted between turns" : ""}): "${SAY}"`);
 await play(pcm);
 await play(mix(new Int16Array(RATE / 2), pcm.length));
+if (MUTED_BETWEEN) track.mute();
 await rpc("end_turn");
 log("turn ended; the room keeps talking");
 await play(mix(new Int16Array(RATE * 4), pcm.length + RATE / 2));

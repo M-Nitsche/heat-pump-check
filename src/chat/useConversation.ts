@@ -206,26 +206,22 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
         setStatus({ state: "error", message: (e as Error).message });
         return;
       }
-      if (withMic) {
-        // Ask for the microphone now, so the first tap doesn't wait on the browser's prompt.
-        setVoice(true);
-        if (await setMic(true)) await setMic(false);
-      }
+      if (withMic && (await micOn())) setVoice(true);
     },
-    // setMic only uses refs and stable setters, so it needn't be a dependency.
+    // micOn only uses refs and stable setters, so it needn't be a dependency.
     [stop, upsert],
   );
 
   /** A blocked microphone is not a broken conversation: say so and carry on in text. */
-  async function setMic(on: boolean): Promise<boolean> {
+  async function micOn(): Promise<boolean> {
     const r = room.current;
     if (!r) return false;
+    if (r.localParticipant.isMicrophoneEnabled) return true;
     try {
-      await r.localParticipant.setMicrophoneEnabled(on);
-      if (on) {
-        startMeter();
-        await refreshDevices();
-      } else stopMeter();
+      // The mic stays open for the whole voice session: a track that is muted when the agent
+      // subscribes never delivers audio, and the turn RPCs below decide what counts anyway.
+      await r.localParticipant.setMicrophoneEnabled(true);
+      await refreshDevices();
       return true;
     } catch {
       setVoice(false);
@@ -270,18 +266,21 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     if (!talkingRef.current) {
       talkingRef.current = true;
       setTalking(true);
-      await toAgent("start_turn");
-      if (await setMic(true)) setVoice(true);
-      else {
+      if (!(await micOn())) {
         talkingRef.current = false;
         setTalking(false);
+        return;
       }
+      setVoice(true);
+      // Drops whatever the open mic picked up before this tap.
+      await toAgent("start_turn");
+      startMeter();
       return;
     }
     talkingRef.current = false;
     setTalking(false);
     await new Promise((done) => setTimeout(done, END_TURN_TAIL_MS));
-    await setMic(false);
+    stopMeter();
     await toAgent("end_turn");
   }, []);
 
@@ -290,7 +289,7 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     if (!r) return;
     await r.switchActiveDevice("audioinput", id);
     setDeviceId(id);
-    startMeter();
+    if (talkingRef.current) startMeter();
   }, []);
 
   const toggleMute = useCallback(() => {
