@@ -3,6 +3,7 @@ import type { Assessment, BuildingInput } from "../../engine/types";
 import { describeBill, type BillEvidence, type OutdoorEvidence, type RadiatorEvidence } from "../../lib/evidence";
 import { isSet, type Sources } from "../../lib/sources";
 import { annualize } from "../../lib/uploads";
+import { Icon, type IconName } from "../ui";
 
 // "Where your answers come from": every input, grouped by where it came from, with the bill
 // and photos as thumbnails next to what was read from them. Tap a thumbnail to see it large.
@@ -16,13 +17,13 @@ const RENOVATION = { unrenovated: "Not renovated", partially: "Partly renovated"
 const PIPES = { "two-pipe": "Two-pipe system", "single-pipe": "Single-pipe system" } as const;
 const NOTE_CHARS = 40;
 
-const GROUPS: [Group, string, string?][] = [
-  ["bill", "📄 From your bill"],
-  ["photo", "📷 From your photos"],
-  ["you", "✍️ From you"],
-  ["example", "📋 Example data"],
-  ["assumed", "⚙️ Assumed by us", "We calculate with these until you tell us."],
-  ["missing", "❓ Still unknown", "Adding these makes the result more reliable."],
+const GROUPS: [Group, IconName, string, string?][] = [
+  ["bill", "bill", "From your bill"],
+  ["photo", "camera", "From your photos"],
+  ["you", "pencil", "From you"],
+  ["example", "home", "Example data"],
+  ["assumed", "info", "Assumed by us", "We calculate with these until you tell us."],
+  ["missing", "question", "Still unknown", "Adding these makes the result more reliable."],
 ];
 
 /** Fields shown as chips, in this order. Radiator photos have their own rows. */
@@ -126,7 +127,7 @@ export function YourAnswers({ a, input: b, sources, bill, radiatorPhotos, outdoo
 
   const billRow = bill && (
     <EvidenceRow
-      thumb={<Thumb preview={bill.preview} icon="📄" label="your bill" onOpen={() => setViewing({ kind: "bill" })} />}
+      thumb={<Thumb preview={bill.preview} icon="bill" label="your bill" onOpen={() => setViewing({ kind: "bill" })} />}
       chips={
         chips.bill.length ? (
           chips.bill.map((t) => <Chip key={t}>{t}</Chip>)
@@ -140,13 +141,13 @@ export function YourAnswers({ a, input: b, sources, bill, radiatorPhotos, outdoo
   const radiatorRows = radiatorPhotos.map((p) => (
     <EvidenceRow
       key={p.id}
-      thumb={<Thumb preview={p.preview} icon="📷" label="your radiator photo" onOpen={() => setViewing({ kind: "radiator", id: p.id })} />}
+      thumb={<Thumb preview={p.preview} icon="camera" label="your radiator photo" onOpen={() => setViewing({ kind: "radiator", id: p.id })} />}
       chips={radiatorChips(p, b, sources)}
     />
   ));
   const outdoorRow = outdoor?.r.is_outdoor_photo && (
     <EvidenceRow
-      thumb={<Thumb preview={outdoor.preview} icon="🌳" label="your garden photo" onOpen={() => setViewing({ kind: "outdoor" })} />}
+      thumb={<Thumb preview={outdoor.preview} icon="unit" label="your garden photo" onOpen={() => setViewing({ kind: "outdoor" })} />}
       chips={
         <>
           <Chip>
@@ -186,10 +187,13 @@ export function YourAnswers({ a, input: b, sources, bill, radiatorPhotos, outdoo
           Edit
         </button>
       </div>
-      {GROUPS.filter(([g]) => rows[g]).map(([g, label, hint]) => (
+      {GROUPS.filter(([g]) => rows[g]).map(([g, icon, label, hint]) => (
         <div className={`src-group src-${g}`} key={g}>
           <div className="src-label">
-            {label}
+            <span className="src-title">
+              <Icon name={icon} />
+              {label}
+            </span>
             {hint && <span className="src-hint">{hint}</span>}
           </div>
           <div className="src-items">{rows[g]}</div>
@@ -262,10 +266,10 @@ function EvidenceRow({ thumb, chips, note }: { thumb: ReactNode; chips: ReactNod
   );
 }
 
-function Thumb({ preview, icon, label, onOpen }: { preview?: string; icon: string; label: string; onOpen: () => void }) {
+function Thumb({ preview, icon, label, onOpen }: { preview?: string; icon: IconName; label: string; onOpen: () => void }) {
   return (
     <button type="button" className="thumb" onClick={onOpen} aria-label={`Show ${label} and what we read from it`}>
-      {preview ? <img src={preview} alt="" /> : <span aria-hidden>{icon}</span>}
+      {preview ? <img src={preview} alt="" /> : <Icon name={icon} />}
     </button>
   );
 }

@@ -1,9 +1,13 @@
 import type { ReactNode } from "react";
+import heroRender from "../../assets/heat-pump-hero.webp";
+import portraitRender from "../../assets/heat-pump-portrait.webp";
 import type { AssumedInputs, BuildingInput } from "../../engine/types";
 import type { FieldSource, Sources } from "../../lib/sources";
+import { Icon } from "../ui";
 
 export type Screen = "intro" | "bill" | "photos" | "facts" | "report" | "calibration";
 export const STEPS: Screen[] = ["bill", "photos", "facts"];
+const STEP_NAMES = ["Energy bill", "Photos", "Quick questions"];
 
 export interface StepProps {
   input: BuildingInput;
@@ -15,28 +19,32 @@ export interface StepProps {
 
 const TIME_LEFT = ["≈ 3 min left", "≈ 2 min left", "≈ 1 min left"];
 
-export function StepFrame(props: { step: number; kicker: string; title: string; intro: ReactNode; go: (s: Screen) => void; children: ReactNode }) {
+export function StepFrame(props: { step: number; title: string; intro: ReactNode; go: (s: Screen) => void; children: ReactNode }) {
   const { step, go } = props;
   const last = step === STEPS.length - 1;
   return (
     <>
       <div className="progress">
-        <span className="small muted">
-          Step {step + 1} of {STEPS.length}
-        </span>
-        <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={STEPS.length} aria-valuenow={step + 1}>
-          <span style={{ width: `${((step + 1) / (STEPS.length + 1)) * 100}%` }} />
-        </div>
-        <span className="small muted">{TIME_LEFT[step]}</span>
+        <ol aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+          {STEP_NAMES.map((name, i) => (
+            <li key={name} className={i < step ? "done" : i === step ? "now" : undefined} aria-current={i === step ? "step" : undefined}>
+              <span className="track" aria-hidden>
+                <i />
+              </span>
+              {name}
+            </li>
+          ))}
+        </ol>
+        <span className="left">{TIME_LEFT[step]}</span>
       </div>
-      <section className="card">
-        <div className="kicker">{props.kicker}</div>
+      <section className="step-body">
         <h2>{props.title}</h2>
         <div className="small muted">{props.intro}</div>
         {props.children}
         <div className="nav">
           <button type="button" className="btn ghost" onClick={() => go(step ? STEPS[step - 1] : "intro")}>
-            ← Back
+            <Icon name="back" />
+            Back
           </button>
           <span>
             {!last && (
@@ -54,35 +62,59 @@ export function StepFrame(props: { step: number; kicker: string; title: string; 
   );
 }
 
+// The same order the guided check walks through, ending where the homeowner lands.
+const HOW: [string, string][] = [
+  ["Your energy bill", "We read your yearly consumption, the best clue to your home's real heat demand."],
+  ["A few photos", "Radiators and pipes tell us which water temperature your home needs."],
+  ["Five quick questions", `When it was built, how big it is, how it's heated. "Don't know" is always a fine answer.`],
+  ["Your answer", "Green, yellow or red, the heat pump size you'd need, and what a technician still has to check."],
+];
+
 export function Intro({ onStart, onExample }: { onStart: () => void; onExample: () => void }) {
   return (
     <>
-      <section className="card intro">
-        <div className="kicker">Free · 3 minutes · no sign-up</div>
-        <h1>Would a heat pump work in your home?</h1>
-        <p className="muted">
-          Get an honest first answer from what you already have: your energy bill, a few photos and five quick questions. We tell you
-          what we know, what we don't, and what a technician still has to check.
-        </p>
-        <div className="row">
-          <button type="button" className="btn big" onClick={onStart}>
-            Start the check
-          </button>
-          <button type="button" className="btn ghost" onClick={onExample}>
-            See an example result →
-          </button>
+      <section className="intro-hero">
+        <img className="render" src={heroRender} alt="" width={1536} height={864} />
+        <div className="inner">
+          <h1>
+            Would a heat pump work in <span className="u">your home</span>?
+          </h1>
+          <p className="lead">Get an honest first answer from what you already have: your energy bill, a few photos and five quick questions.</p>
+          <div className="row">
+            <button type="button" className="btn big accent" onClick={onStart}>
+              Start the check
+            </button>
+            <button type="button" className="btn big on-dark" onClick={onExample}>
+              See an example result
+            </button>
+          </div>
+          <ul className="reassure">
+            {["Free", "Takes about 3 minutes", "No sign-up"].map((t) => (
+              <li key={t}>
+                <Icon name="check" />
+                {t}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
-      <div className="tiles">
-        <section className="card">
-          <h3>📄 Your energy bill</h3>
-          <p className="small muted flush">We read your yearly consumption, the best clue to your home's real heat demand.</p>
-        </section>
-        <section className="card">
-          <h3>📷 A few photos</h3>
-          <p className="small muted flush">Radiators and pipes tell us which water temperature your home needs.</p>
-        </section>
-      </div>
+      <section className="how inner" aria-labelledby="how-title">
+        <div>
+          <h2 id="how-title">How the check works</h2>
+          <ol>
+            {HOW.map(([title, text], i) => (
+              <li key={title}>
+                <span className="dot" aria-hidden>
+                  {i < HOW.length - 1 ? i + 1 : <Icon name="check" />}
+                </span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <img className="portrait" src={portraitRender} alt="" width={800} height={1000} loading="lazy" />
+      </section>
     </>
   );
 }

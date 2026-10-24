@@ -3,7 +3,7 @@ import type { BuildingInput } from "../../engine/types";
 import { describeBill, type BillEvidence } from "../../lib/evidence";
 import { billPatch, useAnalyze } from "../../lib/uploads";
 import { SourceBadge } from "../SourceBadge";
-import { DropButton, Seg } from "../ui";
+import { DropButton, Icon, Seg } from "../ui";
 import { PRIVACY_HINT, StepFrame, type StepProps } from "./Wizard";
 
 const CARRIERS: [BuildingInput["energy_carrier"], string][] = [
@@ -37,15 +37,14 @@ export function StepBill(props: StepProps & { bill: BillEvidence | null; onBill:
   return (
     <StepFrame
       step={0}
-      kicker="Step 1 · Energy bill"
       title="Upload your last annual heating bill"
       intro="Photo or PDF. We only need the consumption, the fuel and the billing period."
       go={props.go}
     >
-      <DropButton icon="📄" title="Take a photo or choose a file" hint="annual bill, photo or PDF" accept="image/*,application/pdf" status={status} onFile={onFile} />
+      <DropButton icon="bill" title="Take a photo or choose a file" hint="annual bill, photo or PDF" accept="image/*,application/pdf" status={status} onFile={onFile} />
       {bill && (
         <div className={`read${applied ? "" : " warn"}`}>
-          <span aria-hidden>{applied ? "✓" : "?"}</span>
+          <Icon name={applied ? "check" : "question"} />
           <div>
             <b>{applied ? "Read from your bill:" : "We couldn't use this reading as is:"}</b> {describeBill(bill.r)}
             <div className="small muted">{applied ? "Please check the values below." : "Please type in your yearly consumption below."}</div>

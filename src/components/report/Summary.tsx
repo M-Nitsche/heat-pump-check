@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Assessment, BuildingInput, Verdict } from "../../engine/types";
-import { eur, kw } from "../ui";
+import { eur, Icon, kw } from "../ui";
 import { KpiExplainer, VerdictExplainer, type Kpi } from "./Explain";
 
 const VERDICT_LABEL: Record<Verdict, string> = { green: "Likely suitable", yellow: "Check first", red: "Not ready as is" };
@@ -17,11 +17,10 @@ export function Hero({ a, input, title, hasWhatIf }: { a: Assessment; input: Bui
         ))}
       </div>
       <div className="hero-body">
-        <div className="kicker plain">{title}</div>
         <h2>{VERDICT_LABEL[a.verdict]}</h2>
         <p>{a.headline}</p>
-        <p className="small muted">
-          Confidence{" "}
+        <p className="small muted meta">
+          <span className="tag">{title}</span> Confidence{" "}
           <span className="conf" aria-label={`${a.confidence} confidence`}>
             {[1, 2, 3].map((n) => (
               <b key={n} className={n <= level ? "on" : ""} />
@@ -57,7 +56,7 @@ export function Kpis({ a, input }: { a: Assessment; input: BuildingInput }) {
       <span className="small muted">{label}</span>
       <span className={`v${valueClass}`}>{value}</span>
       <span className="small muted">{sub}</span>
-      <span className="how">{open === which ? "Hide ▴" : "How? ▾"}</span>
+      <span className="kpi-how">{open === which ? "Hide" : "How is this calculated?"}</span>
     </button>
   );
   return (
@@ -91,7 +90,7 @@ export function NextStep({ a, onMore }: { a: Assessment; onMore: () => void }) {
   return (
     <section className="card next">
       <span className="n" aria-hidden>
-        {first ? "1" : "✓"}
+        {first ? "1" : <Icon name="check" />}
       </span>
       <div>
         <b>Your next step</b>

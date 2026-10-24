@@ -95,9 +95,7 @@ export function HouseDiagram({ a, input, outdoor }: { a: Assessment; input: Buil
         )}
         <g {...hot("boiler")}>
           <rect x={52} y={188} width={40} height={46} rx={5} fill={col("boiler")} />
-          <text x={72} y={217} fontSize={16} textAnchor="middle">
-            🔥
-          </text>
+          <path d="M72 200c4 4.5 7 8 7 12a7 7 0 0 1-14 0c0-2.5 1.2-4.5 3-6 0 2.5 1 4 2.5 4.5-.5-4 .3-7.5 1.5-10.5z" fill="none" stroke="var(--panel)" strokeWidth={1.8} strokeLinejoin="round" />
         </g>
         <g {...hot("outdoor")}>
           <rect x={320} y={196} width={56} height={44} rx={6} fill="var(--panel)" stroke={col("outdoor")} strokeWidth={2.5} strokeDasharray="6 4" />

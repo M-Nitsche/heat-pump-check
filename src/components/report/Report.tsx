@@ -55,7 +55,7 @@ export function Report(p: Props) {
         }}
       />
 
-      <div className="section-title">Why we think so</div>
+      <h2 className="section-title">Why we think so</h2>
       <WhatIfSwitches options={p.options} active={p.active} onToggle={p.onToggle} outcomes={p.outcomes} base={p.base} />
       <Card title="Your home at a glance" aside="Tap a part for details">
         <HouseDiagram a={a} input={p.shownInput} outdoor={p.outdoor} />
@@ -70,7 +70,7 @@ export function Report(p: Props) {
         <FlowScale a={a} measured={p.shownInput.flow_temperature_c != null} />
       </Card>
 
-      <div className="section-title">Details</div>
+      <h2 className="section-title">Details</h2>
       <Details a={a} input={p.input} sources={p.sources} stepsOpen={stepsOpen} onStepsToggle={setStepsOpen} onEdit={p.onEdit} />
     </>
   );

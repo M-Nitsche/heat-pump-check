@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import logo from "./assets/logo.webp";
 import { AnswersDrawer } from "./components/AnswersDrawer";
 import { Calibration } from "./components/Calibration";
 import { StepBill } from "./components/flow/StepBill";
@@ -6,6 +7,7 @@ import { StepFacts } from "./components/flow/StepFacts";
 import { StepPhotos } from "./components/flow/StepPhotos";
 import { Intro, type Screen } from "./components/flow/Wizard";
 import { Report } from "./components/report/Report";
+import { Icon } from "./components/ui";
 import type { DatasetBuilding } from "./data";
 import { DEMO_HOME } from "./demoHome";
 import { assess } from "./engine/assess";
@@ -165,7 +167,8 @@ export default function App() {
             <Calibration buildings={examples} />
           </div>
           <button type="button" className="btn ghost" onClick={() => go("report")}>
-            ← Back to the result
+            <Icon name="back" />
+            Back to the result
           </button>
         </section>
       ) : (
@@ -176,59 +179,65 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className="page">
       <header className="top">
-        <button type="button" className="brand" onClick={() => go("intro")}>
-          <span className="logo" aria-hidden>
-            ♨
-          </span>
-          Heat Pump Ready?
-        </button>
-        {examples && (
-          <div className="examples" role="group" aria-label="Example homes">
-            <span className="small muted">Try an example:</span>
-            {examples.map((b) => (
-              <button
-                key={b.building_id}
-                type="button"
-                className="chip"
-                aria-pressed={presetId === b.building_id}
-                title={`${b.construction_year}, ${b.floor_area_m2} m², ${b.heat_distribution} (${b.expected_verdict ? "dev" : "eval"})`}
-                onClick={() => {
-                  loadHome(b.building_id);
-                  if (screen === "intro" || screen === "calibration") go("report");
-                }}
-              >
-                {b.building_id}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="top-inner">
+          <button type="button" className="brand" onClick={() => go("intro")} aria-label="Heat Pump Ready?, back to the start">
+            <img src={logo} alt="" width={690} height={409} />
+            <span className="sep" aria-hidden />
+            <span className="name">Heat Pump Ready?</span>
+          </button>
+          {examples && (
+            <div className="examples" role="group" aria-label="Example homes">
+              <span className="small muted">Try an example:</span>
+              {examples.map((b) => (
+                <button
+                  key={b.building_id}
+                  type="button"
+                  className="chip"
+                  aria-pressed={presetId === b.building_id}
+                  title={`${b.construction_year}, ${b.floor_area_m2} m², ${b.heat_distribution} (${b.expected_verdict ? "dev" : "eval"})`}
+                  onClick={() => {
+                    loadHome(b.building_id);
+                    if (screen === "intro" || screen === "calibration") go("report");
+                  }}
+                >
+                  {b.building_id}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </header>
 
-      <main>{page}</main>
+      <main className={screen === "intro" ? "full" : "app"}>{page}</main>
 
-      <footer className="small muted">
-        {screen === "report" && (
-          <button type="button" className="link" onClick={() => setDrawer(true)}>
-            Edit answers
-          </button>
-        )}
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            loadHome(null);
-            go("intro");
-          }}
-        >
-          Start over
-        </button>
-        {examples && (
-          <button type="button" className="link" onClick={() => go("calibration")}>
-            Calibration view
-          </button>
-        )}
+      <footer>
+        <div className="foot-inner">
+          <img src={logo} alt="" width={690} height={409} />
+          <nav className="foot-links small" aria-label="Result actions">
+            {screen === "report" && (
+              <button type="button" className="link" onClick={() => setDrawer(true)}>
+                Edit answers
+              </button>
+            )}
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                loadHome(null);
+                go("intro");
+              }}
+            >
+              Start over
+            </button>
+            {examples && (
+              <button type="button" className="link" onClick={() => go("calibration")}>
+                Calibration view
+              </button>
+            )}
+          </nav>
+        </div>
       </footer>
 
       <AnswersDrawer

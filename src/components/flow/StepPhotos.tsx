@@ -40,15 +40,14 @@ export function StepPhotos(props: Props) {
   return (
     <StepFrame
       step={1}
-      kicker="Step 2 · Photos"
       title="Show us a radiator and its pipes"
       intro="From the side, with the valve and the pipes visible. One photo per radiator type is enough."
       go={props.go}
     >
       {input.heat_distribution === "underfloor" && <p className="small muted">You have underfloor heating, so radiator photos are optional.</p>}
       <div className="tiles">
-        <DropButton icon="📷" title="Radiator" hint="side view with valve and pipes" accept="image/*" capture status={radiatorAi.status} onFile={onRadiator} />
-        <DropButton icon="🌳" title="Garden or wall (optional)" hint="where an outdoor unit could go" accept="image/*" capture status={outdoorAi.status} onFile={onOutdoorFile} />
+        <DropButton icon="camera" title="Radiator" hint="side view with valve and pipes" accept="image/*" capture status={radiatorAi.status} onFile={onRadiator} />
+        <DropButton icon="unit" title="Garden or wall (optional)" hint="where an outdoor unit could go" accept="image/*" capture status={outdoorAi.status} onFile={onOutdoorFile} />
       </div>
 
       {r && (

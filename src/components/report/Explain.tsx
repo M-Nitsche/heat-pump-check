@@ -1,7 +1,7 @@
 import { EFFICIENT_FLOW_C, FULL_LOAD_HOURS, HOT_WATER_KWH_PER_PERSON, JAZ, PRICE_HP_ELECTRICITY_EUR_PER_KWH } from "../../engine/constants";
 import type { Assessment, BuildingInput, Verdict } from "../../engine/types";
 import { blockingChecks } from "../../engine/whatIf";
-import { eur, kw, STATUS_ICON } from "../ui";
+import { eur, Icon, kw, STATUS_ICON } from "../ui";
 
 // Plain-language explanations, shown only on request. Every number comes from the engine's
 // result for this home; nothing here calculates on its own.
@@ -28,7 +28,7 @@ export function VerdictExplainer({ a, input, hasWhatIf }: { a: Assessment; input
             <i className={`dot ${v}`} aria-hidden />
             <div>
               <b>{title}</b>
-              {v === a.verdict && <span className="you"> ← your home</span>}
+              {v === a.verdict && <span className="you">your home</span>}
               <div>{text}</div>
             </div>
           </li>
@@ -42,7 +42,7 @@ export function VerdictExplainer({ a, input, hasWhatIf }: { a: Assessment; input
           {blocking.map((c) => (
             <li key={c.id}>
               <span className={`ic s-${c.status}`} aria-hidden>
-                {STATUS_ICON[c.status]}
+                <Icon name={STATUS_ICON[c.status]} />
               </span>
               <div>
                 <b>{c.title}</b>
@@ -191,7 +191,7 @@ function CostsText({ a }: { a: Assessment }) {
             <tr key={k} className={JAZ[k] === a.flow.jaz ? "current" : ""}>
               <td>{label}</td>
               <td>
-                {JAZ[k].toFixed(1)} kWh heat per kWh{JAZ[k] === a.flow.jaz && " ← your home"}
+                {JAZ[k].toFixed(1)} kWh heat per kWh{JAZ[k] === a.flow.jaz && <span className="you">your home</span>}
               </td>
             </tr>
           ))}
