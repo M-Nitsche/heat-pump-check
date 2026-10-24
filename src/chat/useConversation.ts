@@ -21,12 +21,12 @@ const CHAT_TOPIC = "lk.chat";
 let seq = 0;
 const nextId = () => `m${++seq}`;
 
-/** Whether the local voice demo (npm run voice) is running.  */
+/** Whether voice is set up here. Without it the option never shows. */
 export function useVoiceAvailable(): boolean {
   const [ok, setOk] = useState(false);
   useEffect(() => {
     let live = true;
-    fetch("/voice/health")
+    fetch("/api/voice/health", { redirect: "manual" })
       .then((r) => r.ok && r.json())
       .then((j) => live && setOk(!!j?.ok))
       .catch(() => {});
@@ -81,8 +81,8 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
       setMessages((cur) => (cur.length ? [...cur, { id: nextId(), from: "app", note: "New conversation. Your answers so far are kept." }] : cur));
       try {
         const lk = await import("livekit-client");
-        const res = await fetch("/voice/token", { method: "POST" });
-        if (!res.ok) throw new Error("The voice demo isn't running. Start it with npm run voice.");
+        const res = await fetch("/api/voice/token", { method: "POST" });
+        if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't start the conversation. Try again in a moment.");
         const { url, token, identity } = (await res.json()) as { url: string; token: string; identity: string };
         const r = new lk.Room({ adaptiveStream: true, dynacast: true });
         room.current = r;

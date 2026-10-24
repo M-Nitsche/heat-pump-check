@@ -12,12 +12,14 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b",
     "voice:install": "npm --prefix voice-agent ci --ignore-scripts",
-    "voice": "npm --prefix voice-agent run dev"
+    "voice": "npm --prefix voice-agent run dev",
+    "voice:deploy": "node voice-agent/deploy.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.2.0",
     "leaflet": "1.9.4",
     "livekit-client": "2.22.0",
+    "livekit-server-sdk": "2.19.1",
     "lottie-web": "5.13.0",
     "openai": "^6.49.0",
     "react": "^19.3.1",

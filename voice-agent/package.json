@@ -3,11 +3,11 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Local-only LiveKit voice and chat agent for the Heat Pump Ready demo. Not deployed.",
+  "description": "LiveKit voice and chat agent for Heat Pump Ready: `npm run dev` locally, hosted on LiveKit Cloud via the Dockerfile at the repo root.",
   "scripts": {
     "dev": "node dev.mjs",
     "agent": "tsx agent.ts dev",
-    "token": "tsx token-server.ts",
+    "start": "tsx agent.ts start",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

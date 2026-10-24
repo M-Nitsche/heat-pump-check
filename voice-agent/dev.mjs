@@ -1,5 +1,6 @@
-// Starts everything the local voice demo needs: the LiveKit dev server, the token server
-// and the agent. Ctrl+C stops all three.
+// Starts the agent on this laptop (as heat-pump-check-dev), plus a local LiveKit dev server
+// unless .dev.vars points at LiveKit Cloud. Room tokens come from the app's own
+// /api/voice/token Function, so also run `npm run build && npm run dev:api`. Ctrl+C stops it.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
@@ -35,8 +36,8 @@ if (cloudUrl && !/localhost|127\.0\.0\.1/.test(cloudUrl)) {
 } else {
   start("livekit", "livekit-server", ["--dev"]);
 }
-start("token", "npx", ["tsx", "token-server.ts"]);
 start("agent", "npx", ["tsx", "agent.ts", "dev"]);
+console.log("Tokens come from /api/voice/token: keep `npm run build && npm run dev:api` running too.");
 
 const stop = () => {
   for (const p of procs) p.kill("SIGINT");
