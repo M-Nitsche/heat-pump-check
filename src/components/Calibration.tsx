@@ -1,7 +1,7 @@
-import { allBuildings } from "../data";
+import type { DatasetBuilding } from "../data";
 import { assess } from "../engine/assess";
 
-export function Calibration() {
+export function Calibration({ buildings }: { buildings: DatasetBuilding[] }) {
   return (
     <table className="calibration">
       <thead>
@@ -14,7 +14,7 @@ export function Calibration() {
         </tr>
       </thead>
       <tbody>
-        {allBuildings.map((b) => {
+        {buildings.map((b) => {
           const a = assess(b);
           const ref = b.reference_heating_load_kw;
           const inRange = ref != null && a.heatLoad.range && ref >= a.heatLoad.range.low && ref <= a.heatLoad.range.high;

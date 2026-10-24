@@ -1,11 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AiHelpers } from "./components/AiHelpers";
 import { Calibration } from "./components/Calibration";
 import { InputForm } from "./components/InputForm";
 import { ResultCard } from "./components/ResultCard";
-import { allBuildings } from "./data";
+import type { DatasetBuilding } from "./data";
 import { assess } from "./engine/assess";
 import type { BuildingInput } from "./engine/types";
+import { loadExamples } from "./examples";
 
 const EMPTY: BuildingInput = {
   construction_year: null,
@@ -21,17 +22,23 @@ const EMPTY: BuildingInput = {
 };
 
 // Strip the dataset's reference answers so the engine only sees homeowner inputs.
-function toInput(id: string): BuildingInput {
-  const b = allBuildings.find((x) => x.building_id === id);
+function toInput(examples: DatasetBuilding[], id: string): BuildingInput {
+  const b = examples.find((x) => x.building_id === id);
   if (!b) return EMPTY;
   const { reference_heating_load_kw: _ref, expected_verdict: _verdict, ...input } = b;
   return input;
 }
 
 export default function App() {
-  const [presetId, setPresetId] = useState("example");
-  const [input, setInput] = useState<BuildingInput>(() => toInput("example"));
+  // Example homes and calibration are optional: without them the app simply starts empty.
+  const [examples, setExamples] = useState<DatasetBuilding[] | null>(null);
+  const [presetId, setPresetId] = useState("new");
+  const [input, setInput] = useState<BuildingInput>(EMPTY);
   const assessment = useMemo(() => assess(input), [input]);
+
+  useEffect(() => {
+    loadExamples().then(setExamples);
+  }, []);
 
   return (
     <div className="app">
@@ -40,6 +47,7 @@ export default function App() {
         <p className="muted">An honest first answer in under three minutes, from what you already know about your home.</p>
       </header>
 
+      {examples && (
       <div className="toolbar">
         <label>
           Example home
@@ -47,10 +55,10 @@ export default function App() {
             value={presetId}
             onChange={(e) => {
               setPresetId(e.target.value);
-              setInput(toInput(e.target.value));
+              setInput(toInput(examples, e.target.value));
             }}
           >
-            {allBuildings.map((b) => (
+            {examples.map((b) => (
               <option key={b.building_id} value={b.building_id}>
                 {b.building_id}: {b.construction_year}, {b.floor_area_m2} m², {b.heat_distribution} ({b.expected_verdict ? "dev" : "eval"})
               </option>
@@ -59,6 +67,7 @@ export default function App() {
           </select>
         </label>
       </div>
+      )}
 
       <main>
         <section className="panel">
@@ -72,10 +81,12 @@ export default function App() {
         </section>
       </main>
 
-      <section className="panel">
-        <h2>Calibration against reference values</h2>
-        <Calibration />
-      </section>
+      {examples && (
+        <section className="panel">
+          <h2>Calibration against reference values</h2>
+          <Calibration buildings={examples} />
+        </section>
+      )}
     </div>
   );
 }

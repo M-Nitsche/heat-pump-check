@@ -2,3 +2,8 @@ name = "your-pages-project"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-05-01"
 compatibility_flags = ["nodejs_compat"]
+
+# Daily cap on AI calls from the public app (src/server/limits.ts).
+[[kv_namespaces]]
+binding = "LIMITS"
+id = "YOUR_KV_NAMESPACE_ID"
