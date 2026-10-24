@@ -77,3 +77,12 @@ describe("chat tools", () => {
     expect(r.checks).toHaveLength(a.checks.length);
   });
 });
+
+describe("get_state for volunteered facts", () => {
+  it("lists every open question with its allowed answers", () => {
+    const r = runTool(start, "get_state", {}).reply as Reply;
+    expect(r.open_questions).toEqual(expect.arrayContaining([expect.stringMatching(/^year: Year built \[number/), expect.stringMatching(/^delivery: .*radiators/)]));
+    const after = runTool({ ...start, input: { ...EMPTY, construction_year: 1975 } }, "get_state", {}).reply as Reply;
+    expect(after.open_questions.some((q: string) => q.startsWith("year:"))).toBe(false);
+  });
+});

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { AssumedInputs, BuildingInput } from "../../engine/types";
 import type { FieldSource, Sources } from "../../lib/sources";
 
-export type Screen = "intro" | "bill" | "photos" | "facts" | "report" | "calibration";
+export type Screen = "intro" | "bill" | "photos" | "facts" | "talk" | "report" | "calibration";
 export const STEPS: Screen[] = ["bill", "photos", "facts"];
 
 export interface StepProps {
@@ -54,20 +54,25 @@ export function StepFrame(props: { step: number; kicker: string; title: string; 
   );
 }
 
-export function Intro({ onStart, onExample }: { onStart: () => void; onExample: () => void }) {
+export function Intro({ onStart, onExample, onTalk }: { onStart: () => void; onExample: () => void; onTalk?: () => void }) {
   return (
     <>
       <section className="card intro">
         <div className="kicker">Free · 3 minutes · no sign-up</div>
         <h1>Would a heat pump work in your home?</h1>
         <p className="muted">
-          Get an honest first answer from what you already have: your energy bill, a few photos and five quick questions. We tell you
+          Get an honest first answer from what you already have: your energy bill, a few photos and some quick questions. We tell you
           what we know, what we don't, and what a technician still has to check.
         </p>
         <div className="row">
           <button type="button" className="btn big" onClick={onStart}>
             Start the check
           </button>
+          {onTalk && (
+            <button type="button" className="btn big ghost-big" onClick={onTalk}>
+              🎙 Talk it through instead
+            </button>
+          )}
           <button type="button" className="btn ghost" onClick={onExample}>
             See an example result →
           </button>

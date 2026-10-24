@@ -1,0 +1,92 @@
+import { useState } from "react";
+import { billEvent, outdoorEvent, radiatorEvent, type UploadEvent } from "../../chat/events";
+import type { BuildingInput } from "../../engine/types";
+import type { FieldSource } from "../../lib/sources";
+import { radiatorPatch, useAnalyze, type OutdoorResult, type RadiatorResult } from "../../lib/uploads";
+import type { AnalyzeTask } from "../../shared/aiSchemas";
+import type { Outdoor } from "../flow/StepPhotos";
+import { PRIVACY_HINT } from "../flow/Wizard";
+import { DropButton } from "../ui";
+
+const LOOK: Record<AnalyzeTask, { icon: string; title: string; hint: string; accept: string }> = {
+  bill: { icon: "📄", title: "Your energy bill", hint: "annual bill, photo or PDF", accept: "image/*,application/pdf" },
+  radiator: { icon: "📷", title: "A radiator", hint: "side view with valve and pipes", accept: "image/*" },
+  outdoor: { icon: "🌳", title: "The outdoor spot", hint: "garden, wall or roof", accept: "image/*" },
+};
+
+export interface UploadHandlers {
+  input: BuildingInput;
+  edit: (patch: Partial<BuildingInput>, source: FieldSource) => void;
+  onOutdoor: (o: Outdoor) => void;
+  /** Marks the matching upload question as done. */
+  onDone: (task: AnalyzeTask) => void;
+  notify: (note: string, forAgent: string) => void;
+}
+
+/** An upload card the agent asked for, inline in the conversation. Reuses the wizard's AI readings and rules. */
+export function ChatUpload({ task, ...h }: UploadHandlers & { task: AnalyzeTask }) {
+  const ai = useAnalyze(task);
+  const [radiator, setRadiator] = useState<{ r: RadiatorResult; preview?: string } | null>(null);
+  const [count, setCount] = useState(1);
+  const [done, setDone] = useState(false);
+  const look = LOOK[task];
+
+  const finish = (e: UploadEvent) => {
+    setDone(true);
+    h.onDone(task);
+    h.notify(e.note, e.forAgent);
+  };
+
+  async function onFile(f: File) {
+    const out = await ai.run(f);
+    if (!out) return;
+    if (task === "bill") {
+      const e = billEvent(out.result as Parameters<typeof billEvent>[0]);
+      if (e.patch) h.edit(e.patch, "bill");
+      finish(e);
+    } else if (task === "outdoor") {
+      const r = out.result as OutdoorResult;
+      h.onOutdoor({ r, preview: out.previewUrl });
+      finish(outdoorEvent(r));
+    } else {
+      const r = out.result as RadiatorResult;
+      if (!r.is_radiator_photo) finish(radiatorEvent(r, 0));
+      else setRadiator({ r, preview: out.previewUrl });
+    }
+  }
+
+  function applyRadiator() {
+    if (!radiator) return;
+    h.edit(radiatorPatch(h.input, radiator.r, count), "photo");
+    finish(radiatorEvent(radiator.r, count));
+    setRadiator(null);
+  }
+
+  if (done && task !== "radiator") return null;
+  return (
+    <div className="chat-upload">
+      {radiator ? (
+        <div className="read">
+          {radiator.preview && <img src={radiator.preview} alt="Your radiator" />}
+          <div>
+            <b>From your photo:</b> type {radiator.r.radiator_type}, pipe system {radiator.r.pipe_system_guess}.
+            <div className="row">
+              <label className="small">
+                How many radiators like this?{" "}
+                <input type="number" min={1} value={count} onChange={(e) => setCount(Math.max(1, Math.round(Number(e.target.value)) || 1))} />
+              </label>
+              <button type="button" className="btn" onClick={applyRadiator}>
+                Use in my result
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <DropButton icon={look.icon} title={done ? "Another radiator type" : look.title} hint={look.hint} accept={look.accept} capture={task !== "bill"} status={ai.status} onFile={onFile} />
+          {!done && <p className="small muted flush">{PRIVACY_HINT}</p>}
+        </>
+      )}
+    </div>
+  );
+}

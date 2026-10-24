@@ -1,7 +1,7 @@
 import { assess } from "../engine/assess";
 import type { Assessment, BuildingInput } from "../engine/types";
 import { SOURCE_LABEL, type Sources } from "../lib/sources";
-import { applyAnswer, displayValue, markReviewed, nextStep, progressOf, DONT_KNOW, type Answer, type Progress, type Step } from "../questions/flow";
+import { applies, applyAnswer, displayValue, isAnswered, markReviewed, nextStep, progressOf, DONT_KNOW, type Answer, type Progress, type Step } from "../questions/flow";
 import { QUESTIONS } from "../questions/tree";
 import type { AnalyzeTask } from "../shared/aiSchemas";
 import type { ToolName } from "./toolSpecs";
@@ -75,7 +75,13 @@ function stateReply(s: ToolState, a: Assessment) {
     const src = field ? s.sources[field] : undefined;
     return [{ question_id: q.id, label: q.label, value, ...(src ? { from: SOURCE_LABEL[src] } : {}) }];
   });
-  return { progress: `${answered} of ${total} questions answered`, now: now(a), answered: facts };
+  // Every open question in one line each, so facts the homeowner volunteers early can be saved right away.
+  const open = QUESTIONS.filter((q) => applies(q, s.input) && !isAnswered(q, s.input, s.progress)).map((q) => {
+    const how =
+      q.kind === "choice" || q.kind === "multi" ? q.choices.map((c) => c.id).join("|") : q.kind === "number" ? `number in ${q.unit}${q.units ? ` (units: ${q.units.map((u) => u.id).join("|")})` : ""}` : `upload ${q.task}`;
+    return `${q.id}: ${q.label} [${how}]`;
+  });
+  return { progress: `${answered} of ${total} questions answered`, now: now(a), answered: facts, open_questions: open };
 }
 
 function resultReply(a: Assessment) {
