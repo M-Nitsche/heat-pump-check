@@ -2,7 +2,7 @@ import type { BuildingInput } from "../engine/types";
 
 // Where each input value came from, so the result can show what is known vs. read by AI vs. assumed.
 
-export type FieldSource = "example" | "you" | "bill" | "photo";
+export type FieldSource = "example" | "you" | "bill" | "photo" | "chat";
 export type Sources = Partial<Record<keyof BuildingInput, FieldSource>>;
 
 export const SOURCE_LABEL: Record<FieldSource, string> = {
@@ -10,6 +10,7 @@ export const SOURCE_LABEL: Record<FieldSource, string> = {
   you: "you",
   bill: "from bill",
   photo: "from photo",
+  chat: "from chat",
 };
 
 export const isSet = (v: unknown) => v != null && v !== "" && v !== "unknown" && !(Array.isArray(v) && v.length === 0);

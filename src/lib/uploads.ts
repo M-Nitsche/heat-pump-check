@@ -35,6 +35,21 @@ export function billPatch(r: BillResult): Partial<BuildingInput> | null {
   };
 }
 
+/** The bill reading in one sentence, for the homeowner. */
+export function describeBill(r: BillResult): string {
+  if (!r.is_energy_bill) return `This doesn't look like an energy bill. ${r.notes}`;
+  const yearly = annualize(r);
+  return (
+    `${r.consumption_kwh?.toLocaleString("en") ?? "?"} kWh ${r.energy_carrier_detail ?? ""}` +
+    (r.billing_period_days ? ` over ${r.billing_period_days} days` : "") +
+    (r.total_cost_eur != null ? ` for ${r.total_cost_eur} €` : "") +
+    (yearly != null && yearly !== r.consumption_kwh ? ` → ${yearly.toLocaleString("en")} kWh per year` : "") +
+    (!r.billing_period_days ? ". No billing period found, so we can't tell if this is a full year" : "") +
+    (r.billing_period_days && r.billing_period_days < MIN_PERIOD_DAYS ? ". The period is too short to extrapolate to a year" : "") +
+    `. ${r.notes}`
+  );
+}
+
 const inRange = (v: number | null, [min, max]: number[]) => v != null && v >= min && v <= max;
 export const usableSize = (r: RadiatorResult) =>
   r.radiator_type !== "unknown" && inRange(r.estimated_height_mm, RADIATOR_HEIGHT_MM) && inRange(r.estimated_length_mm, RADIATOR_LENGTH_MM);

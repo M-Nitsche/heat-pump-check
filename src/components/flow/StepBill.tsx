@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { BuildingInput } from "../../engine/types";
-import { describeBill, type BillEvidence } from "../../lib/evidence";
-import { billPatch, useAnalyze } from "../../lib/uploads";
+import type { BillEvidence } from "../../lib/evidence";
+import { billPatch, describeBill, useAnalyze } from "../../lib/uploads";
 import { SourceBadge } from "../SourceBadge";
 import { DropButton, Icon, Seg } from "../ui";
 import { PRIVACY_HINT, StepFrame, type StepProps } from "./Wizard";

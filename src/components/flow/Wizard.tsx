@@ -5,7 +5,7 @@ import type { AssumedInputs, BuildingInput } from "../../engine/types";
 import type { FieldSource, Sources } from "../../lib/sources";
 import { Icon } from "../ui";
 
-export type Screen = "intro" | "bill" | "photos" | "facts" | "report" | "calibration";
+export type Screen = "intro" | "bill" | "photos" | "facts" | "talk" | "report" | "calibration";
 export const STEPS: Screen[] = ["bill", "photos", "facts"];
 const STEP_NAMES = ["Energy bill", "Photos", "Quick questions"];
 
@@ -66,11 +66,11 @@ export function StepFrame(props: { step: number; title: string; intro: ReactNode
 const HOW: [string, string][] = [
   ["Your energy bill", "We read your yearly consumption, the best clue to your home's real heat demand."],
   ["A few photos", "Radiators and pipes tell us which water temperature your home needs."],
-  ["Five quick questions", `When it was built, how big it is, how it's heated. "Don't know" is always a fine answer.`],
+  ["A few quick questions", `How it's heated, where an outdoor unit could go, when it was built and how big it is. "Don't know" is always a fine answer.`],
   ["Your answer", "Green, yellow or red, the heat pump size you'd need, and what a technician still has to check."],
 ];
 
-export function Intro({ onStart, onExample }: { onStart: () => void; onExample: () => void }) {
+export function Intro({ onStart, onExample, onTalk }: { onStart: () => void; onExample: () => void; onTalk?: () => void }) {
   return (
     <>
       <section className="intro-hero">
@@ -79,11 +79,17 @@ export function Intro({ onStart, onExample }: { onStart: () => void; onExample: 
           <h1>
             Would a heat pump work in <span className="u">your home</span>?
           </h1>
-          <p className="lead">Get an honest first answer from what you already have: your energy bill, a few photos and five quick questions.</p>
+          <p className="lead">Get an honest first answer from what you already have: your energy bill, a few photos and some quick questions.{onTalk && " Or just talk it through with our assistant."}</p>
           <div className="row">
             <button type="button" className="btn big accent" onClick={onStart}>
               Start the check
             </button>
+            {onTalk && (
+              <button type="button" className="btn big on-dark" onClick={onTalk}>
+                <Icon name="mic" />
+                Talk it through
+              </button>
+            )}
             <button type="button" className="btn big on-dark" onClick={onExample}>
               See an example result
             </button>

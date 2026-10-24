@@ -9,12 +9,12 @@ type Spot = "envelope" | "radiators" | "pipes" | "boiler" | "outdoor";
 const SPOTS: Record<Spot, { label: string; ids: string[] }> = {
   envelope: {
     label: "Walls, roof & heat load",
-    ids: ["load", "load-unknown", "contradiction-high", "contradiction-low", "contradiction-low-explained", "insulation-hint", "load-large"],
+    ids: ["load", "load-unknown", "contradiction-high", "contradiction-low", "contradiction-low-explained", "insulation-hint", "load-large", "insulation-gate", "unheated-rooms"],
   },
   radiators: { label: "Heating surfaces", ids: ["flow", "radiators-partial", "valves"] },
   pipes: { label: "Pipes", ids: ["pipes"] },
-  boiler: { label: "Boiler & hot water", ids: ["hot-water", "other-heat", "solar-thermal", "lpg", "carrier"] },
-  outdoor: { label: "Outdoor unit", ids: [] },
+  boiler: { label: "Boiler & hot water", ids: ["hot-water", "other-heat", "solar-thermal", "lpg", "carrier", "boiler-age"] },
+  outdoor: { label: "Outdoor unit", ids: ["outdoor-space", "outdoor-neighbours"] },
 };
 const RADS: [number, number][] = [
   [120, 142],
@@ -36,10 +36,12 @@ export function HouseDiagram({ a, input, outdoor }: { a: Assessment; input: Buil
   const [spot, setSpot] = useState<Spot>("radiators");
   const ufh = input.heat_distribution === "underfloor";
   const single = input.pipe_system === "single-pipe";
-  const outdoorChecks: Check[] =
-    outdoor?.r.is_outdoor_photo
+  const outdoorChecks: Check[] = [
+    ...spotChecks(a, "outdoor"),
+    ...(outdoor?.r.is_outdoor_photo
       ? outdoor.r.risks.map((r, i) => ({ id: `risk-${i}`, status: RISK_STATUS[r.severity], title: r.risk, detail: "" }))
-      : [];
+      : []),
+  ];
   const status = (s: Spot): CheckStatus =>
     s === "outdoor" ? (outdoorChecks.length ? worst(outdoorChecks.map((c) => c.status)) : "unknown") : spotChecks(a, s).length ? worst(spotChecks(a, s).map((c) => c.status)) : ufh && s === "pipes" ? "ok" : "unknown";
   const col = (s: Spot) => STATUS_COLOR[status(s)];

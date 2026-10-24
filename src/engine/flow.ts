@@ -11,7 +11,7 @@ import type { BuildingInput, FlowClass, FlowResult, HeatLoadResult } from "./typ
 
 const result = (flowClass: FlowClass, reason: string, confidence: FlowResult["confidence"]): FlowResult => ({
   flowClass,
-  jaz: flowClass === "gt60" ? null : JAZ[flowClass],
+  jaz: flowClass === "gt60" || flowClass === "none" ? null : JAZ[flowClass],
   reason,
   confidence,
 });
@@ -28,6 +28,7 @@ export function radiatorInventory(b: BuildingInput, s: Signals) {
 }
 
 export function estimateFlow(b: BuildingInput, load: HeatLoadResult, s: Signals): FlowResult {
+  if (b.heat_distribution === "none") return result("none", "no water-based heating (stoves or night storage heaters)", "high");
   const t = b.flow_temperature_c;
   if (t != null) {
     const reason = `flow temperature on cold days ${t} °C, as entered`;

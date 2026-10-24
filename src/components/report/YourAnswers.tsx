@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Assessment, BuildingInput } from "../../engine/types";
-import { describeBill, type BillEvidence, type OutdoorEvidence, type RadiatorEvidence } from "../../lib/evidence";
+import type { BillEvidence, OutdoorEvidence, RadiatorEvidence } from "../../lib/evidence";
 import { isSet, type Sources } from "../../lib/sources";
-import { annualize } from "../../lib/uploads";
+import { annualize, describeBill } from "../../lib/uploads";
 import { Icon, type IconName } from "../ui";
 
 // "Where your answers come from": every input, grouped by where it came from, with the bill
 // and photos as thumbnails next to what was read from them. Tap a thumbnail to see it large.
 
 type Key = keyof BuildingInput;
-type Group = "bill" | "photo" | "you" | "example" | "assumed" | "missing";
+type Group = "bill" | "photo" | "chat" | "you" | "example" | "assumed" | "missing";
 
-const HEATING = { radiators: "Radiators", underfloor: "Underfloor heating", mixed: "Radiators + underfloor" } as const;
+const HEATING = { radiators: "Radiators", underfloor: "Underfloor heating", mixed: "Radiators + underfloor", none: "No water-based heating" } as const;
+const OUTDOOR = { yes: "Space for the outdoor unit", unsure: "Outdoor spot: not sure yet", no: "No space for an outdoor unit" } as const;
+const OTHER_HEAT = { wood_stove: "Wood stove", solar_thermal: "Solar thermal" } as const;
 const FUEL = { gas: "Gas", oil: "Heating oil", district: "District heating", electric: "Electric" } as const;
 const RENOVATION = { unrenovated: "Not renovated", partially: "Partly renovated", fully: "Fully renovated" } as const;
 const PIPES = { "two-pipe": "Two-pipe system", "single-pipe": "Single-pipe system" } as const;
@@ -20,6 +22,7 @@ const NOTE_CHARS = 40;
 const GROUPS: [Group, IconName, string, string?][] = [
   ["bill", "bill", "From your bill"],
   ["photo", "camera", "From your photos"],
+  ["chat", "mic", "From the chat"],
   ["you", "pencil", "From you"],
   ["example", "home", "Example data"],
   ["assumed", "info", "Assumed by us", "We calculate with these until you tell us."],
@@ -39,6 +42,12 @@ const ORDER: Key[] = [
   "annual_consumption_kwh",
   "persons_in_household",
   "hot_water_via_heating",
+  "boiler_age_years",
+  "other_heat_sources",
+  "all_rooms_heated",
+  "floor_area_heated_only",
+  "outdoor_space",
+  "outdoor_near_neighbours",
   "building_notes",
 ];
 /** Fields worth asking for when they are missing. */
@@ -51,6 +60,7 @@ const ASK: Partial<Record<Key, string>> = {
   annual_consumption_kwh: "Yearly use",
   persons_in_household: "People",
   hot_water_via_heating: "Hot water from the boiler",
+  outdoor_space: "Space for the outdoor unit",
 };
 
 function known(key: Key, b: BuildingInput): string | null {
@@ -78,6 +88,18 @@ function known(key: Key, b: BuildingInput): string | null {
       return `${b.persons_in_household} ${b.persons_in_household === 1 ? "person" : "people"}`;
     case "hot_water_via_heating":
       return b.hot_water_via_heating ? "Hot water from the boiler" : "Separate water heater";
+    case "boiler_age_years":
+      return `Boiler ${b.boiler_age_years} years old`;
+    case "other_heat_sources":
+      return b.other_heat_sources!.length ? b.other_heat_sources!.map((x) => OTHER_HEAT[x]).join(" + ") : "No other heat sources";
+    case "all_rooms_heated":
+      return b.all_rooms_heated ? "All rooms heated" : "Some rooms not heated";
+    case "floor_area_heated_only":
+      return b.floor_area_heated_only ? "Area counts heated rooms only" : null;
+    case "outdoor_space":
+      return OUTDOOR[b.outdoor_space!];
+    case "outdoor_near_neighbours":
+      return b.outdoor_near_neighbours ? "Spot close to the neighbours" : "Spot not close to the neighbours";
     case "building_notes": {
       const t = b.building_notes!;
       return `“${t.length > NOTE_CHARS ? `${t.slice(0, NOTE_CHARS).trimEnd()}…` : t}”`;
@@ -106,9 +128,9 @@ export function YourAnswers({ a, input: b, sources, bill, radiatorPhotos, outdoo
 
   // A photo "owns" the fields it filled in, as long as nobody changed them since.
   const ownedByPhotos = new Set(radiatorPhotos.flatMap((p) => p.usedFor.filter((k) => sources[k] === "photo")));
-  const chips: Record<Group, string[]> = { bill: [], photo: [], you: [], example: [], assumed: [], missing: [] };
+  const chips: Record<Group, string[]> = { bill: [], photo: [], chat: [], you: [], example: [], assumed: [], missing: [] };
   for (const key of ORDER) {
-    if (key === "pipe_system" && b.heat_distribution === "underfloor") continue;
+    if (key === "pipe_system" && (b.heat_distribution === "underfloor" || b.heat_distribution === "none")) continue;
     const text = known(key, b);
     const assumed = a.assumedInputs[key];
     if (text != null) {
@@ -173,6 +195,7 @@ export function YourAnswers({ a, input: b, sources, bill, radiatorPhotos, outdoo
           {!!chips.photo.length && <ChipList items={chips.photo} />}
         </>
       ) : null,
+    chat: chips.chat.length ? <ChipList items={chips.chat} /> : null,
     you: chips.you.length ? <ChipList items={chips.you} /> : null,
     example: chips.example.length ? <ChipList items={chips.example} /> : null,
     assumed: chips.assumed.length ? <ChipList items={chips.assumed} dashed /> : null,

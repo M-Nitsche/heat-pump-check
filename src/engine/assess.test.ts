@@ -146,6 +146,62 @@ describe("cost steps shown in the explanation", () => {
   });
 });
 
+describe("screening questionnaire gates", () => {
+  const modern: BuildingInput = { ...base, construction_year: 2010, heat_distribution: "underfloor", annual_consumption_kwh: 12000 };
+  it("no water-based heating is an obstacle and shows no running costs", () => {
+    const a = assess({ ...base, heat_distribution: "none" });
+    expect(a.verdict).toBe("red");
+    expect(a.checks.find((c) => c.id === "flow")?.status).toBe("obstacle");
+    expect(a.costs).toBeNull();
+  });
+  it("no spot for the outdoor unit is an obstacle", () => {
+    const a = assess({ ...modern, outdoor_space: "no" });
+    expect(a.verdict).toBe("red");
+    expect(a.checks.find((c) => c.id === "outdoor-space")?.status).toBe("obstacle");
+  });
+  it("'not sure' about the outdoor spot never changes the colour", () => {
+    expect(assess({ ...modern, outdoor_space: "unsure" }).verdict).toBe("green");
+    expect(assess({ ...modern, outdoor_space: "yes" }).verdict).toBe("green");
+    expect(assess({ ...modern, outdoor_space: null }).checks.find((c) => c.id === "missing")?.detail).toContain("outdoor unit");
+  });
+  it("a spot close to the neighbours needs a check first", () => {
+    const a = assess({ ...modern, outdoor_space: "yes", outdoor_near_neighbours: true });
+    expect(a.verdict).toBe("yellow");
+    expect(a.checks.find((c) => c.id === "outdoor-neighbours")?.technician).toBe(true);
+  });
+  it("an unrenovated house from before 1979 hits the insulation gate, a partially renovated one doesn't", () => {
+    const old: BuildingInput = { ...base, construction_year: 1965, flow_temperature_c: 50 };
+    expect(assess({ ...old, renovation_status: "unrenovated" }).checks.find((c) => c.id === "insulation-gate")?.status).toBe("warning");
+    expect(assess({ ...old, renovation_status: "partially" }).checks.some((c) => c.id === "insulation-gate")).toBe(false);
+    expect(assess({ ...old, renovation_status: null }).checks.some((c) => c.id === "insulation-gate")).toBe(false);
+  });
+  it("a wood stove answered in the questionnaire makes the bill a lower bound, like one in the notes", () => {
+    const a = assess({ ...base, other_heat_sources: ["wood_stove"] });
+    expect(a.heatLoad.consumption?.reliability).toBe("lowerBound");
+    expect(assess({ ...base, other_heat_sources: [] }).heatLoad.consumption?.reliability).toBe("good");
+  });
+  it("an old boiler is context, not a verdict change", () => {
+    const a = assess({ ...modern, boiler_age_years: 24 });
+    expect(a.verdict).toBe("green");
+    expect(a.checks.find((c) => c.id === "boiler-age")?.status).toBe("info");
+  });
+  it("asks to check the floor area when some rooms aren't heated, until it's confirmed", () => {
+    expect(assess({ ...base, all_rooms_heated: false }).checks.some((c) => c.id === "unheated-rooms")).toBe(true);
+    expect(assess({ ...base, all_rooms_heated: false, floor_area_heated_only: true }).checks.some((c) => c.id === "unheated-rooms")).toBe(false);
+  });
+  it("every new warning or obstacle tells the homeowner what to do", () => {
+    const cases: BuildingInput[] = [
+      { ...base, heat_distribution: "none" },
+      { ...modern, outdoor_space: "no" },
+      { ...modern, outdoor_space: "yes", outdoor_near_neighbours: true },
+      { ...base, construction_year: 1965, renovation_status: "unrenovated" },
+    ];
+    for (const b of cases) {
+      for (const c of assess(b).checks.filter((c) => c.status === "warning" || c.status === "obstacle")) expect(c.action, c.id).toBeTruthy();
+    }
+  });
+});
+
 describe("re-review regressions", () => {
   it("unknown heating type can't be green", () => {
     const a = assess({ ...base, construction_year: 2010, annual_consumption_kwh: 12000, heat_distribution: null });

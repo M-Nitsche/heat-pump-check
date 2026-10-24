@@ -1,4 +1,5 @@
 import {
+  BOILER_DUE_YEARS,
   CONSUMPTION_UNCERTAINTY,
   CONTRADICTION_RATIO,
   DEFAULT_PERSONS,
@@ -6,6 +7,7 @@ import {
   FULL_LOAD_HOURS,
   HOT_WATER_KWH_PER_PERSON,
   IMPLAUSIBLY_LOW_W_PER_M2,
+  INSULATION_GATE_YEAR,
   INSULATION_HINT_W_PER_M2,
   KFW_458,
   LARGE_LOAD_KW,
@@ -47,6 +49,7 @@ const VALID: { [K in keyof BuildingInput]?: [number, number, string] } = {
   persons_in_household: [1, 20, "persons"],
   flow_temperature_c: [25, 90, "flow temperature"],
   rooms: [1, 100, "rooms"],
+  boiler_age_years: [0, 80, "boiler age"],
 };
 
 function sanitize(raw: BuildingInput): { b: BuildingInput; ignored: string[] } {
@@ -86,7 +89,80 @@ const ACTION = {
   identifyPipes: "Photograph the pipe between two radiators. One pipe running from radiator to radiator points to a single-pipe system.",
   fillMissing: "Add the missing values in the form. Each one makes the result more reliable.",
   fixIgnored: "Correct these values in the form.",
+  newDistribution: "Ask an installer what radiators or underfloor heating would cost in your home. That decides whether a heat pump is worth it.",
+  findOutdoorSpot: "Walk around the house once more: a side wall, a flat roof, the carport or the front garden can work. Photograph the best option.",
+  photoOutdoorSpot: "Photograph the side of the house or the garden where the outdoor unit could go.",
+  measureNeighbours: "Roughly measure how far the spot is from the neighbour's nearest window and from the property line.",
 } as const;
+
+function outdoorChecks(b: BuildingInput): Check[] {
+  const checks: Check[] = [];
+  if (b.outdoor_space === "no") {
+    checks.push({
+      id: "outdoor-space",
+      status: "obstacle",
+      title: "No spot for the outdoor unit",
+      detail:
+        "An air-source heat pump needs about 1 × 1 m outside with free space around it. This is the most common deal-breaker. A technician can check alternatives such as a flat roof, a wall bracket or a ground-source heat pump.",
+      technician: true,
+      action: ACTION.findOutdoorSpot,
+    });
+  } else if (b.outdoor_space === "unsure") {
+    checks.push({
+      id: "outdoor-space",
+      status: "unknown",
+      title: "Spot for the outdoor unit not confirmed yet",
+      detail: "It needs about 1 × 1 m outside with free space around it. Worth checking early, because it is the most common deal-breaker.",
+      technician: true,
+      action: ACTION.photoOutdoorSpot,
+    });
+  } else if (b.outdoor_space === "yes") {
+    checks.push({
+      id: "outdoor-space",
+      status: "ok",
+      title: "There is a spot for the outdoor unit",
+      detail: "A technician still checks the exact place, the noise towards the neighbours and the foundation.",
+    });
+  }
+  if (b.outdoor_space !== "no" && b.outdoor_near_neighbours) {
+    checks.push({
+      id: "outdoor-neighbours",
+      status: "warning",
+      title: "Outdoor unit close to the neighbours",
+      detail: "Noise limits apply at the neighbour's windows, so the exact spot, a quiet model or a noise calculation matter. Usually solvable, but it needs checking before ordering.",
+      technician: true,
+      action: ACTION.measureNeighbours,
+    });
+  }
+  return checks;
+}
+
+/** The questionnaire's insulation gate: an old house that was never insulated likely needs insulating first. */
+function envelopeChecks(b: BuildingInput, s: Signals): Check[] {
+  const checks: Check[] = [];
+  const year = b.construction_year;
+  if (year != null && year < INSULATION_GATE_YEAR && b.renovation_status === "unrenovated" && !s.goodEnvelopeFromUValues) {
+    checks.push({
+      id: "insulation-gate",
+      status: "warning",
+      title: `Built before ${INSULATION_GATE_YEAR} and never insulated`,
+      detail:
+        "Without any insulation (windows, roof or walls), radiators usually need hot water and the heat pump gets large. Some insulation first often makes it smaller and cheaper to run.",
+      technician: true,
+      action: ACTION.envelopeFirst,
+    });
+  }
+  if (b.all_rooms_heated === false && !b.floor_area_heated_only) {
+    checks.push({
+      id: "unheated-rooms",
+      status: "info",
+      title: "Some rooms aren't heated",
+      detail: "Only heated rooms count towards the floor area. If your number includes an unheated basement or attic, the heat pump comes out too large.",
+      action: ACTION.checkArea,
+    });
+  }
+  return checks;
+}
 
 function loadChecks(b: BuildingInput, load: HeatLoadResult, s: Signals): Check[] {
   const checks: Check[] = [];
@@ -177,6 +253,18 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
       title: "Heating type unknown",
       detail: "Radiators, underfloor heating or both? That decides the flow temperature, so we can't give a first answer without it.",
       action: ACTION.heatingType,
+    });
+    return checks;
+  }
+  if (b.heat_distribution === "none") {
+    checks.push({
+      id: "flow",
+      status: "obstacle",
+      title: "No water-based heating system",
+      detail:
+        "Stoves or night storage heaters can't simply be swapped for a heat pump: radiators or underfloor heating would have to be installed first. That makes it a much bigger project, so it needs its own planning.",
+      technician: true,
+      action: ACTION.newDistribution,
     });
     return checks;
   }
@@ -305,6 +393,14 @@ function contextChecks(b: BuildingInput, s: Signals, ignored: string[]): Check[]
       detail: "The challenge fixes 11 ct/kWh for gas. Real LPG is usually more expensive, so the savings shown are on the low side.",
     });
   }
+  if (b.boiler_age_years != null && b.boiler_age_years >= BOILER_DUE_YEARS) {
+    checks.push({
+      id: "boiler-age",
+      status: "info",
+      title: `Your boiler is ${b.boiler_age_years} years old`,
+      detail: "Boilers usually last 20 to 25 years, so yours is due for replacement soon anyway: a good moment to compare a heat pump with a new boiler.",
+    });
+  }
   if (b.energy_carrier === "district" || b.energy_carrier === "electric") {
     checks.push({
       id: "carrier",
@@ -321,6 +417,7 @@ function contextChecks(b: BuildingInput, s: Signals, ignored: string[]): Check[]
   if (!b.heat_distribution) missing.push("heating type (radiators / underfloor)");
   if (b.hot_water_via_heating == null) missing.push("whether hot water comes from the heating (assumed yes)");
   if (b.persons_in_household == null && b.hot_water_via_heating !== false) missing.push("persons in household");
+  if (b.outdoor_space == null) missing.push("a spot for the outdoor unit");
   if (missing.length) {
     checks.push({
       id: "missing",
@@ -381,6 +478,7 @@ const FLOW_LABEL: Record<FlowClass, string> = {
   le55: `≤ ${EFFICIENT_FLOW_C} °C`,
   "55to60": "55–60 °C",
   gt60: "> 60 °C",
+  none: "no water system",
 };
 
 /** Empty fields the engine filled in itself, so the UI can show them as assumed instead of known. */
@@ -391,7 +489,7 @@ function assumedInputsOf(b: BuildingInput, flow: FlowResult): AssumedInputs {
     out.persons_in_household = { value: `${DEFAULT_PERSONS}`, kind: "assumed" };
   }
   if (b.energy_carrier == null && b.annual_consumption_kwh) out.energy_carrier = { value: "gas or oil boiler", kind: "assumed" };
-  if (b.flow_temperature_c == null && b.heat_distribution) {
+  if (b.flow_temperature_c == null && b.heat_distribution && b.heat_distribution !== "none") {
     out.flow_temperature_c = { value: FLOW_LABEL[flow.flowClass], kind: "estimated" };
   }
   return out;
@@ -407,7 +505,13 @@ export function assess(raw: BuildingInput): Assessment {
   const costs = estimateCosts(b, heatLoad, flow, hw, usefulHeatFactor);
   const investment = estimateInvestment(b, heatLoad, flow, costs, b.pipe_system === "single-pipe");
 
-  const checks = [...loadChecks(b, heatLoad, s), ...distributionChecks(b, flow, s), ...contextChecks(b, s, ignored)];
+  const checks = [
+    ...loadChecks(b, heatLoad, s),
+    ...envelopeChecks(b, s),
+    ...distributionChecks(b, flow, s),
+    ...outdoorChecks(b),
+    ...contextChecks(b, s, ignored),
+  ];
 
   const verdict: Verdict = checks.some((c) => c.status === "obstacle")
     ? "red"
@@ -475,6 +579,16 @@ export function assess(raw: BuildingInput): Assessment {
     );
   }
   if (costs?.fuelPriceLabel) assumptions.push({ label: "Fuel price today", value: costs.fuelPriceLabel, source: "challenge fixed prices" });
+  if (checks.some((c) => c.id === "insulation-gate")) {
+    assumptions.push({
+      label: "Insulation gate",
+      value: `built before ${INSULATION_GATE_YEAR} and not renovated → insulating first is likely worth it`,
+      source: "challenge rules of thumb (120–180 W/m² row) + our screening questionnaire",
+    });
+  }
+  if (b.boiler_age_years != null) {
+    assumptions.push({ label: "Boiler due for replacement", value: `from about ${BOILER_DUE_YEARS} years`, source: "our assumption (typical boiler lifetime 20–25 years)" });
+  }
   if (heatLoad.area) {
     assumptions.push({
       label: "Typical heat load for this building",

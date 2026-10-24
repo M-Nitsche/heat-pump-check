@@ -158,13 +158,14 @@ const ZONES: [number, number, string, string, string][] = [
   [EFFICIENT_FLOW_C, 60, `${EFFICIENT_FLOW_C}–60`, `JAZ ${JAZ["55to60"].toFixed(1)}`, "var(--yellow)"],
   [60, 70, "> 60 °C", "no value", "var(--red)"],
 ];
-const SPAN: Record<FlowClass, [number, number]> = { underfloor: [32, 38], le55: [45, 55], "55to60": [55, 60], gt60: [60, 68] };
+const SPAN: Record<Exclude<FlowClass, "none">, [number, number]> = { underfloor: [32, 38], le55: [45, 55], "55to60": [55, 60], gt60: [60, 68] };
 
 /** Where this home sits between "ideal" and "inefficient" flow temperature. */
 export function FlowScale({ a, measured }: { a: Assessment; measured: boolean }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const W = Math.max(280, width);
   const x = (t: number) => 10 + ((t - 30) / 40) * (W - 20);
+  if (a.flow.flowClass === "none") return <p className="chart-note">{cap(a.flow.reason)}, so there is no water temperature to rate yet.</p>;
   const [lo, hi] = SPAN[a.flow.flowClass];
   return (
     <div ref={ref}>

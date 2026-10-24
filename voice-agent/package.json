@@ -1,0 +1,25 @@
+{
+  "name": "heatpump-ready-voice-agent",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "LiveKit voice and chat agent for Heat Pump Ready: `npm run dev` locally, hosted on LiveKit Cloud via the Dockerfile at the repo root.",
+  "scripts": {
+    "dev": "node dev.mjs",
+    "agent": "tsx agent.ts dev",
+    "start": "tsx agent.ts start",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@livekit/agents": "1.9.3",
+    "@livekit/agents-plugin-openai": "1.9.3",
+    "@livekit/rtc-node": "1.1.0",
+    "livekit-server-sdk": "2.19.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "4.23.15",
+    "typescript": "~5.9"
+  }
+}

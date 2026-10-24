@@ -94,6 +94,9 @@ export function estimateInvestment(
   }
 
   const notIncluded: string[] = [];
+  if (b.heat_distribution === "none") {
+    notIncluded.push("Radiators or underfloor heating with their pipes: your home has no water-based heating yet, which needs its own quote.");
+  }
   if (pipesSingle) notIncluded.push("Changes to the single-pipe system, if needed: only a technician on site can price them.");
   if (sizeKw > LARGE_LOAD_KW) notIncluded.push("A second unit or a larger system for such a high heat load.");
   notIncluded.push("A stronger grid connection, in the rare case the house has no three-phase power.");

@@ -64,6 +64,10 @@ describe("upfront investment (German market)", () => {
     expect(inv({ ...base, pipe_system: "single-pipe" }).notIncluded.join(" ")).toContain("single-pipe");
   });
 
+  it("without water-based heating, the missing radiators are named, not priced", () => {
+    expect(inv({ ...base, heat_distribution: "none" }).notIncluded.join(" ")).toContain("no water-based heating");
+  });
+
   it("payback only when the heat pump is cheaper to run", () => {
     expect(inv({ ...base, energy_carrier: "oil" }).paybackYears).not.toBeNull();
     expect(inv({ ...base, energy_carrier: "district" }).paybackYears).toBeNull();
