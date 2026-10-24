@@ -1,23 +1,9 @@
 import { useState } from "react";
 import type { BuildingInput } from "../../engine/types";
-import { annualize, billPatch, MIN_PERIOD_DAYS, useAnalyze, type BillResult } from "../../lib/uploads";
+import { billPatch, describeBill, useAnalyze, type BillResult } from "../../lib/uploads";
 import { SourceBadge } from "../SourceBadge";
 import { DropButton, Icon, Seg } from "../ui";
 import { PRIVACY_HINT, StepFrame, type StepProps } from "./Wizard";
-
-function describe(r: BillResult): string {
-  if (!r.is_energy_bill) return `This doesn't look like an energy bill. ${r.notes}`;
-  const yearly = annualize(r);
-  return (
-    `${r.consumption_kwh?.toLocaleString("en") ?? "?"} kWh ${r.energy_carrier_detail ?? ""}` +
-    (r.billing_period_days ? ` over ${r.billing_period_days} days` : "") +
-    (r.total_cost_eur != null ? ` for ${r.total_cost_eur} €` : "") +
-    (yearly != null && yearly !== r.consumption_kwh ? ` → ${yearly.toLocaleString("en")} kWh per year` : "") +
-    (!r.billing_period_days ? ". No billing period found, so we can't tell if this is a full year" : "") +
-    (r.billing_period_days && r.billing_period_days < MIN_PERIOD_DAYS ? ". The period is too short to extrapolate to a year" : "") +
-    `. ${r.notes}`
-  );
-}
 
 const CARRIERS: [BuildingInput["energy_carrier"], string][] = [
   ["gas", "Gas"],
@@ -54,7 +40,7 @@ export function StepBill(props: StepProps & { bill: BillResult | null; onBill: (
         <div className={`read${applied ? "" : " warn"}`}>
           <Icon name={applied ? "check" : "question"} />
           <div>
-            <b>{applied ? "Read from your bill:" : "We couldn't use this reading as is:"}</b> {describe(bill)}
+            <b>{applied ? "Read from your bill:" : "We couldn't use this reading as is:"}</b> {describeBill(bill)}
             <div className="small muted">{applied ? "Please check the values below." : "Please type in your yearly consumption below."}</div>
           </div>
         </div>

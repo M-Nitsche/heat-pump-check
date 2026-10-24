@@ -37,6 +37,11 @@ const ANSWERS: [string, keyof BuildingInput, string?][] = [
   ["Persons", "persons_in_household"],
   ["Hot water via heating", "hot_water_via_heating"],
   ["Rooms", "rooms"],
+  ["All rooms heated", "all_rooms_heated"],
+  ["Other heat sources", "other_heat_sources"],
+  ["Spot for the outdoor unit", "outdoor_space"],
+  ["Close to the neighbours", "outdoor_near_neighbours"],
+  ["Boiler age", "boiler_age_years", " years"],
   ["Notes", "building_notes"],
 ];
 
@@ -44,7 +49,10 @@ function show(v: BuildingInput[keyof BuildingInput], unit = ""): string | null {
   if (v == null || v === "" || v === "unknown") return null;
   if (typeof v === "boolean") return v ? "yes" : "no";
   if (typeof v === "number") return v.toLocaleString("en") + unit;
-  if (Array.isArray(v)) return v.length ? v.map((r) => `${r.count}× type ${r.type}`).join(", ") : null;
+  if (Array.isArray(v)) {
+    if (!v.length) return null;
+    return v.map((r) => (typeof r === "string" ? r.replace("_", " ") : `${r.count}× type ${r.type}`)).join(", ");
+  }
   return String(v);
 }
 

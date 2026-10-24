@@ -315,9 +315,72 @@ th { font-weight: 600; width: 38%; }
 .source-badge { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600;
   line-height: 19px; border: 1px solid transparent; white-space: nowrap; }
 .source-badge-you { background: var(--green-bg); color: var(--green); }
-.source-badge-bill, .source-badge-photo { background: var(--yellow-bg); color: var(--yellow-text); }
+.source-badge-bill, .source-badge-photo, .source-badge-chat { background: var(--yellow-bg); color: var(--yellow-text); }
 .source-badge-example { background: var(--bg); color: var(--muted); border-color: var(--border); }
 .source-badge-assumed { color: var(--muted); border: 1px dashed var(--muted); font-weight: 500; }
+
+/* Questionnaire sections in the guided flow (rendered from src/questions/tree.ts) */
+.q-section { border-top: 1px solid var(--border); margin-top: 36px; }
+.q-section:first-of-type { margin-top: 28px; }
+.q-section h3 { margin: 24px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.q .row.tight { margin-top: 0; gap: 8px; }
+.num { display: inline-flex; align-items: center; gap: 8px; }
+.q .num input { width: 140px; }
+
+/* Talk it through: chat and voice, with the answers filling in beside it */
+.app.wide { max-width: 1160px; }
+.talk { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 0 56px; align-items: start; }
+.chat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.chat-head h2 { margin: 0; }
+.chat-start .lead { font-size: 17px; max-width: 40ch; margin: 16px 0 0; }
+.chat-start .row { margin-top: 28px; }
+.agent-state { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.agent-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--grey); }
+.agent-state.s-listening i { background: var(--lamp-green); }
+.agent-state.s-thinking i { background: var(--lamp-yellow); animation: pulse 1s ease-in-out infinite; }
+.agent-state.s-speaking i { background: var(--aqua); animation: pulse 0.6s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.6); opacity: 0.55; } }
+.messages { display: flex; flex-direction: column; gap: 10px; margin: 28px 0 20px; min-height: 300px; max-height: 58vh; overflow-y: auto; padding: 2px; }
+.msg { margin: 0; padding: 11px 15px; border-radius: var(--radius); max-width: 85%; font-size: 15px; line-height: 1.5; }
+.msg.agent { align-self: flex-start; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
+.msg.you { align-self: flex-end; background: var(--ink); color: #fff; }
+.msg.live { opacity: 0.72; }
+.msg.app { align-self: stretch; max-width: none; display: flex; gap: 10px; background: var(--aqua-soft); font-size: 13px; }
+.msg.app .ico { width: 18px; height: 18px; stroke-width: 2.2; margin-top: 1px; }
+.chat-upload .drop { margin-top: 0; height: auto; }
+.chat-upload .read { margin-top: 0; }
+.composer { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--border); padding-top: 20px; }
+.composer input { flex: 1; min-width: 0; padding: 12px 14px; }
+.mic { flex: none; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--field);
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 160ms var(--ease-out); }
+.mic:active { transform: scale(0.94); }
+.mic.on { background: var(--aqua); box-shadow: none; }
+.chat-foot { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 14px; }
+.chat-foot .link { color: var(--muted); }
+.live { position: sticky; top: 96px; padding-top: 6px; }
+.live-result { display: flex; gap: 16px; align-items: center; border-radius: var(--radius); padding: 18px; transition: background-color 300ms ease; }
+.live-result.green { background: var(--green-bg); }
+.live-result.yellow { background: var(--yellow-bg); }
+.live-result.red { background: var(--red-bg); }
+.live-result b { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.1; display: block; margin: 2px 0; }
+.light.mini { gap: 4px; padding: 5px; border-radius: 18px; margin-top: 0; }
+.light.mini i { width: 16px; height: 16px; }
+.live-section h4 { margin: 24px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.live-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 7px 0; border-top: 1px solid var(--border); }
+.live-row > span:last-child { text-align: right; font-weight: 600; color: var(--ink); }
+.live-row.open > span:last-child { color: var(--muted); font-weight: 400; }
+.live-row.now { box-shadow: inset 3px 0 0 var(--aqua); padding-left: 10px; }
+.live .btn.ghost { margin-top: 12px; }
+.dock { position: fixed; right: 20px; bottom: 20px; z-index: 6; display: flex; align-items: center; gap: 16px; background: var(--panel);
+  border: 1px solid var(--field); border-radius: var(--radius); padding: 8px 8px 8px 16px; }
+.dock .agent-state { margin-top: 0; }
+.dock .mic { width: 38px; height: 38px; }
+@media (max-width: 800px) { .chat-start .btn.big { flex: 1 1 100%; } }
+@media (max-width: 900px) {
+  .talk { grid-template-columns: 1fr; }
+  .live { position: static; border-top: 1px solid var(--border); margin-top: 36px; padding-top: 24px; }
+  .messages { max-height: none; }
+}
 
 /* Hover only where there is a real pointer; touch devices fire hover on tap. */
 @media (hover: hover) and (pointer: fine) {
@@ -330,6 +393,8 @@ th { font-weight: 600; width: 38%; }
   .chip:hover, .seg button:hover { border-color: var(--ink); }
   .drop:hover { border-color: var(--ink); background: var(--aqua-soft); }
   .hot:hover { filter: brightness(1.12); }
+  .mic:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+  .mic.on:hover { background: var(--aqua-hover); }
   details.acc summary:hover::after { transform: translateX(2px); }
   details.acc[open] summary:hover::after { transform: rotate(90deg); }
 }
@@ -339,4 +404,21 @@ th { font-weight: 600; width: 38%; }
   .btn, .seg button, .tog::after, .progress .track i, details.acc summary::after, .drawer { transition-property: background-color, color, border-color, box-shadow, opacity, visibility; }
   .btn:active, .seg button:active { transform: none; }
   .drop.busy .icon .ico { animation-duration: 2.5s; }
+  .agent-state i { animation: none; }
+  .mic:active { transform: none; }
 }
+
+/* Chat mascot (Lottie, see scripts/make-mascot.py) */
+.mascot { flex: none; }
+.mascot svg { display: block; }
+.mascot { aspect-ratio: 220 / 170; }
+.chat-start .mascot.hello { margin: 24px 0 0 -12px; }
+/* Mascot, status and input in one row that sticks to the bottom while the transcript scrolls. */
+.stage { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: flex-end; gap: 18px; background: var(--panel);
+  border-top: 1px solid var(--border); padding: 14px 0 16px; }
+.stage .mascot { width: clamp(120px, 14vw, 184px); margin: -10px 0 -6px -12px; }
+.stage-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.stage .agent-state { margin-top: 0; font-size: 14px; }
+.stage .composer { border-top: none; padding-top: 0; }
+@media (max-width: 560px) { .stage { gap: 10px; } .stage .mascot { width: 96px; } }
+.dock { padding-left: 8px; }

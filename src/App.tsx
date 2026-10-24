@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import logo from "./assets/logo.webp";
+import { runTool } from "./chat/tools";
+import { useConversation, useVoiceAvailable } from "./chat/useConversation";
 import { AnswersDrawer } from "./components/AnswersDrawer";
+import { ConversationDock, TalkScreen } from "./components/chat/TalkScreen";
 import { Calibration } from "./components/Calibration";
 import { StepBill } from "./components/flow/StepBill";
 import { StepFacts } from "./components/flow/StepFacts";
@@ -14,6 +17,8 @@ import { assess } from "./engine/assess";
 import type { BuildingInput } from "./engine/types";
 import { applyScenarios, scenarioOptions, whatIf } from "./engine/whatIf";
 import { loadExamples } from "./examples";
+import { markDone, NO_PROGRESS, type Progress } from "./questions/flow";
+import type { AnalyzeTask } from "./shared/aiSchemas";
 import { sourcesOf, withSource, type FieldSource, type Sources } from "./lib/sources";
 import type { BillResult } from "./lib/uploads";
 
@@ -30,6 +35,8 @@ const EMPTY: BuildingInput = {
   hot_water_via_heating: null,
 };
 const DEMO_ID = "demo";
+/** Upload questions an upload in the chat answers. A bill answers the consumption question through its value instead. */
+const UPLOAD_QUESTION: Partial<Record<AnalyzeTask, string>> = { radiator: "radiator_photo", outdoor: "outdoor_photo" };
 
 // Strip the dataset's reference answers so the engine only sees homeowner inputs.
 function toInput(examples: DatasetBuilding[], id: string): BuildingInput {
@@ -52,6 +59,9 @@ export default function App() {
   const [drawer, setDrawer] = useState(false);
   // Bumped whenever the home changes, so steps remount and drop AI answers for the previous home.
   const [generation, setGeneration] = useState(0);
+  // Where the conversation stands in the question tree ("don't know"s, uploads done, reviews raised).
+  const [progress, setProgress] = useState<Progress>(NO_PROGRESS);
+  const voiceAvailable = useVoiceAvailable();
 
   useEffect(() => {
     loadExamples().then(setExamples);
@@ -75,6 +85,31 @@ export default function App() {
   }, []);
   const closeDrawer = useCallback(() => setDrawer(false), []);
 
+  // The agent's tool calls arrive over RPC between renders, so they read and write through refs.
+  const live = useRef({ input, progress, sources });
+  live.current = { input, progress, sources };
+  const onTool = useCallback(
+    (name: string, args: unknown) => {
+      const out = runTool(live.current, name, args);
+      if (Object.keys(out.patch).length) {
+        live.current = { ...live.current, input: { ...live.current.input, ...out.patch } };
+        edit(out.patch, "chat");
+      }
+      live.current = { ...live.current, progress: out.progress };
+      setProgress(out.progress);
+      if (out.effect?.upload) conv.showUpload(out.effect.upload);
+      if (out.effect?.showResult) go("report");
+      return JSON.stringify(out.reply);
+    },
+    // `conv` is only read when the agent calls, after it exists; showUpload keeps its identity.
+    [edit, go],
+  );
+  const conv = useConversation(onTool);
+  const onUploadDone = useCallback((task: AnalyzeTask) => {
+    const id = UPLOAD_QUESTION[task];
+    if (id) setProgress((p) => markDone(p, id));
+  }, []);
+
   function loadHome(id: string | null) {
     const next = id === DEMO_ID ? DEMO_HOME : id && examples ? toInput(examples, id) : EMPTY;
     setPresetId(id);
@@ -83,6 +118,7 @@ export default function App() {
     setActive([]);
     setBill(null);
     setOutdoor(null);
+    setProgress(NO_PROGRESS);
     setGeneration((g) => g + 1);
   }
 
@@ -101,6 +137,7 @@ export default function App() {
       page = (
         <Intro
           onStart={() => go("bill")}
+          onTalk={voiceAvailable ? () => go("talk") : undefined}
           onExample={() => {
             loadHome(DEMO_ID);
             go("report");
@@ -115,7 +152,20 @@ export default function App() {
       page = <StepPhotos key={generation} {...stepProps} outdoor={outdoor} onOutdoor={setOutdoor} />;
       break;
     case "facts":
-      page = <StepFacts key={generation} {...stepProps} openDetails={() => setDrawer(true)} />;
+      page = <StepFacts key={generation} {...stepProps} progress={progress} onProgress={setProgress} openDetails={() => setDrawer(true)} />;
+      break;
+    case "talk":
+      page = (
+        <TalkScreen
+          conv={conv}
+          a={base}
+          input={input}
+          sources={sources}
+          progress={progress}
+          uploads={{ input, edit, onOutdoor: setOutdoor, onDone: onUploadDone }}
+          onReport={() => go("report")}
+        />
+      );
       break;
     case "report":
       page = (
@@ -190,7 +240,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className={screen === "intro" ? "full" : "app"}>{page}</main>
+      <main className={screen === "intro" ? "full" : screen === "talk" ? "app wide" : "app"}>{page}</main>
 
       <footer>
         <div className="foot-inner">
@@ -205,6 +255,7 @@ export default function App() {
               type="button"
               className="link"
               onClick={() => {
+                conv.stop();
                 loadHome(null);
                 go("intro");
               }}
@@ -219,6 +270,8 @@ export default function App() {
           </nav>
         </div>
       </footer>
+
+      {screen !== "talk" && <ConversationDock conv={conv} onOpen={() => go("talk")} />}
 
       <AnswersDrawer
         open={drawer}

@@ -1,11 +1,14 @@
 // What we know about a home: the basic building facts, plus optional
 // facts the homeowner (or photo analysis) can add on top.
 
-export type HeatDistribution = "radiators" | "underfloor" | "mixed";
+/** "none": no water-based system (stoves, night storage heaters). */
+export type HeatDistribution = "radiators" | "underfloor" | "mixed" | "none";
 export type EnergyCarrier = "gas" | "oil" | "district" | "electric";
 export type PipeSystem = "two-pipe" | "single-pipe" | "unknown";
 export type RenovationStatus = "unrenovated" | "partially" | "fully";
 export type RadiatorType = "10" | "11" | "20" | "21" | "22" | "33";
+export type OutdoorSpace = "yes" | "unsure" | "no";
+export type OtherHeatSource = "wood_stove" | "solar_thermal";
 
 export interface RadiatorObservation {
   type: RadiatorType;
@@ -32,6 +35,17 @@ export interface BuildingInput {
   building_notes?: string | null;
   location?: string | null;
   radiators?: RadiatorObservation[];
+  /** Is there a spot outside for the outdoor unit (about 1 × 1 m plus free space around it)? */
+  outdoor_space?: OutdoorSpace | null;
+  /** Would that spot be very close to a neighbour's windows or the property line? */
+  outdoor_near_neighbours?: boolean | null;
+  /** false: some rooms or floors (basement, attic) aren't heated. */
+  all_rooms_heated?: boolean | null;
+  /** true once the owner confirmed that floor_area_m2 only counts heated rooms. */
+  floor_area_heated_only?: boolean | null;
+  /** Heat sources besides the boiler; [] means none. */
+  other_heat_sources?: OtherHeatSource[] | null;
+  boiler_age_years?: number | null;
 }
 
 export interface Range {
@@ -88,11 +102,12 @@ export interface HeatLoadResult {
   divergence: number | null;
 }
 
-export type FlowClass = "underfloor" | "le55" | "55to60" | "gt60";
+/** "none": no water-based heating, so there is no flow temperature to rate. */
+export type FlowClass = "underfloor" | "le55" | "55to60" | "gt60" | "none";
 
 export interface FlowResult {
   flowClass: FlowClass;
-  /** null above 60 °C: the challenge gives no JAZ there, so no costs are shown. */
+  /** null above 60 °C (the challenge gives no JAZ there) and without water-based heating, so no costs are shown. */
   jaz: number | null;
   reason: string;
   confidence: "low" | "medium" | "high";
