@@ -157,12 +157,12 @@ export function TalkScreen(props: {
                     style={{ "--level": Math.min(1, conv.level * 8) } as CSSProperties}
                     aria-pressed={conv.micOn}
                     onClick={conv.toggleMic}
-                    aria-label={conv.micOn ? "I'm done talking" : "Tap to talk"}
-                    title={conv.micOn ? "Tap when you're done" : "Tap to talk"}
+                    aria-label={conv.micOn ? "Mute your microphone" : "Turn your microphone on"}
+                    title={conv.micOn ? "Listening: just talk. Tap to mute." : "Turn your microphone on"}
                   >
                     <Icon name="mic" />
                   </button>
-                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder={conv.micOn ? "Listening… tap the mic when you're done" : conv.voice ? "Tap the mic to talk, or type…" : "Type your answer…"} aria-label="Your message" />
+                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder={conv.micOn ? "Just talk, or type here…" : "Type your answer…"} aria-label="Your message" />
                   <button type="submit" className="btn" disabled={!text.trim()}>
                     Send
                   </button>
@@ -171,7 +171,7 @@ export function TalkScreen(props: {
             </div>
             {conv.voice && (
               <p className={`ptt-hint small${conv.micOn ? " on" : ""}`} aria-live="polite">
-                {conv.micOn ? "Listening… tap the mic when you're done." : "Tap the mic, say your answer, then tap again."}
+                {conv.micOn ? "Just talk: the assistant answers when you pause." : "Your microphone is muted. Tap it to talk again."}
               </p>
             )}
             <div className="chat-foot small">
@@ -212,7 +212,7 @@ export function ConversationDock({ conv, onOpen }: { conv: Conversation; onOpen:
       <button type="button" className="link" onClick={onOpen}>
         Back to the chat
       </button>
-      <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} aria-label={conv.micOn ? "I'm done talking" : "Tap to talk"}>
+      <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} aria-label={conv.micOn ? "Mute your microphone" : "Turn your microphone on"}>
         <Icon name="mic" />
       </button>
     </div>
