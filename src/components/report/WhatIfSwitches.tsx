@@ -25,8 +25,7 @@ export function WhatIfSwitches({ options, active, onToggle, outcomes, base }: Pr
         return (
           <div className="switch" key={o.id}>
             <div className="txt">
-              <div className={`kind ${o.kind}`}>{o.kind === "check" ? "if confirmed" : "if upgraded"}</div>
-              <b>{o.title}</b>
+              <b>{o.title}</b> <span className={`kind ${o.kind}`}>{o.kind === "check" ? "if confirmed" : "if upgraded"}</span>
               <div className="small muted">
                 {o.detail}
                 {w && !on && (

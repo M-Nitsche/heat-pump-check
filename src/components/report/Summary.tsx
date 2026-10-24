@@ -1,6 +1,6 @@
 import type { Assessment, BuildingInput, Verdict } from "../../engine/types";
 import { isSet, type FieldSource, type Sources } from "../../lib/sources";
-import { eur, kw } from "../ui";
+import { eur, Icon, kw } from "../ui";
 
 const VERDICT_LABEL: Record<Verdict, string> = { green: "Likely suitable", yellow: "Check first", red: "Not ready as is" };
 const CONFIDENCE_LEVEL = { low: 1, medium: 2, high: 3 } as const;
@@ -29,11 +29,10 @@ export function Hero({ a, sources, input, title }: { a: Assessment; sources: Sou
         ))}
       </div>
       <div>
-        <div className="kicker plain">{title}</div>
         <h2>{VERDICT_LABEL[a.verdict]}</h2>
         <p>{a.headline}</p>
-        <p className="small muted">
-          Confidence{" "}
+        <p className="small muted meta">
+          <span className="tag">{title}</span> Confidence{" "}
           <span className="conf" aria-label={`${a.confidence} confidence`}>
             {[1, 2, 3].map((n) => (
               <b key={n} className={n <= level ? "on" : ""} />
@@ -78,7 +77,7 @@ export function NextStep({ a, onMore }: { a: Assessment; onMore: () => void }) {
   return (
     <section className="card next">
       <span className="n" aria-hidden>
-        {first ? "1" : "✓"}
+        {first ? "1" : <Icon name="check" />}
       </span>
       <div>
         <b>Your next step</b>
