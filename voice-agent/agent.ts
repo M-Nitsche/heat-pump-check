@@ -45,8 +45,28 @@ export default defineAgent({
       llm: new openai.realtime.RealtimeModel({
         model: process.env.OPENAI_REALTIME_MODEL || undefined,
         voice: process.env.OPENAI_REALTIME_VOICE || undefined,
+        // Push to talk (below): the browser decides when a turn ends, not the model's voice detection.
+        turnDetection: null,
+        inputAudioNoiseReduction: { type: "near_field" },
       }),
+      // Demos happen in loud rooms, where voice detection keeps hearing "speech" from the background,
+      // so a turn never ends and nothing gets answered. The homeowner taps to talk and taps when done.
+      turnDetection: "manual",
       maxToolSteps: 6,
+    });
+
+    me.registerRpcMethod("start_turn", async () => {
+      session.interrupt();
+      session.clearUserTurn();
+      return "ok";
+    });
+    me.registerRpcMethod("end_turn", async () => {
+      session.commitUserTurn();
+      return "ok";
+    });
+    me.registerRpcMethod("cancel_turn", async () => {
+      session.clearUserTurn();
+      return "ok";
     });
 
     // The browser tells the agent about things that happen outside the conversation, e.g. an upload that was read.
