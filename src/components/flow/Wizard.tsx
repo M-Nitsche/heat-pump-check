@@ -5,9 +5,10 @@ import type { AssumedInputs, BuildingInput } from "../../engine/types";
 import type { FieldSource, Sources } from "../../lib/sources";
 import { Icon } from "../ui";
 
-export type Screen = "intro" | "bill" | "photos" | "facts" | "talk" | "report" | "calibration";
-export const STEPS: Screen[] = ["bill", "photos", "facts"];
-const STEP_NAMES = ["Energy bill", "Photos", "Quick questions"];
+export type Screen = "intro" | "address" | "questions" | "talk" | "report" | "calibration";
+// The questions have their own progress bar (Questions.tsx); this bar only frames the address step.
+export const STEPS: Screen[] = ["address", "questions"];
+const STEP_NAMES = ["Address", "Questions"];
 
 export interface StepProps {
   input: BuildingInput;
@@ -17,10 +18,11 @@ export interface StepProps {
   go: (s: Screen) => void;
 }
 
-const TIME_LEFT = ["≈ 3 min left", "≈ 2 min left", "≈ 1 min left"];
+const TIME_LEFT = ["≈ 3 min left", "≈ 2½ min left"];
 
-export function StepFrame(props: { step: number; title: string; intro: ReactNode; go: (s: Screen) => void; children: ReactNode }) {
-  const { step, go } = props;
+export function StepFrame(props: { step: Screen; title: string; intro: ReactNode; go: (s: Screen) => void; children: ReactNode }) {
+  const { go } = props;
+  const step = STEPS.indexOf(props.step);
   const last = step === STEPS.length - 1;
   return (
     <>
@@ -64,9 +66,10 @@ export function StepFrame(props: { step: number; title: string; intro: ReactNode
 
 // The same order the guided check walks through, ending where the homeowner lands.
 const HOW: [string, string][] = [
-  ["Your energy bill", "We read your yearly consumption, the best clue to your home's real heat demand."],
-  ["A few photos", "Radiators and pipes tell us which water temperature your home needs."],
-  ["A few quick questions", `How it's heated, where an outdoor unit could go, when it was built and how big it is. "Don't know" is always a fine answer.`],
+  ["Your address", "We check that we install where you live. We're starting around Munich and Hamburg."],
+  ["Your heating", `What it runs on, radiators or underfloor heating, where an outdoor unit could go. One question per screen, and "Don't know" is always a fine answer.`],
+  ["Your home", "When it was built, how big it is, what has been renovated."],
+  ["Your energy bill", "Your yearly consumption is the best clue to your home's real heat demand. Upload the bill or type in the number. Not sure about the radiators? Take a photo."],
   ["Your answer", "Green, yellow or red, the heat pump size you'd need, and what a technician still has to check."],
 ];
 
@@ -79,7 +82,7 @@ export function Intro({ onStart, onExample, onTalk }: { onStart: () => void; onE
           <h1>
             Would a heat pump work in <span className="u">your home</span>?
           </h1>
-          <p className="lead">Get an honest first answer from what you already have: your energy bill, a few photos and some quick questions.{onTalk && " Or just talk it through with our assistant."}</p>
+          <p className="lead">Get an honest first answer from a few quick taps about your home, your energy bill and a photo or two.{onTalk && " Or just talk it through with our assistant."}</p>
           <div className="row">
             <button type="button" className="btn big accent" onClick={onStart}>
               Start the check

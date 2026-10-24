@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RemoteParticipant, Room } from "livekit-client";
 import type { AnalyzeTask } from "../shared/aiSchemas";
+import { levelMeter } from "./levelMeter";
 import { TOOL_SPECS } from "./toolSpecs";
 
 // Connects the browser to the local LiveKit voice agent. The agent calls our tools over RPC
@@ -17,6 +18,10 @@ export type Message =
 export type Status = { state: "idle" } | { state: "connecting" } | { state: "connected" } | { state: "error"; message: string };
 
 const TRANSCRIPTION_TOPIC = "lk.transcription";
+/** Input level (RMS) that counts as "the mic picks something up"; ours, above room noise after the browser's noise suppression. */
+const HEARD_LEVEL = 0.015;
+/** If the mic has picked up nothing this long while the agent listens, we say so. */
+const QUIET_MS = 8000;
 const CHAT_TOPIC = "lk.chat";
 let seq = 0;
 const nextId = () => `m${++seq}`;
@@ -41,9 +46,22 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const [agentState, setAgentState] = useState<AgentState>("idle");
   const [messages, setMessages] = useState<Message[]>([]);
-  const [micOn, setMicOn] = useState(false);
+  /** The microphone is live (not muted). */
+  const [live, setLive] = useState(false);
   const [muted, setMuted] = useState(false);
+  /** The homeowner chose to talk (not only type), so the screen explains tap to talk. */
+  const [voice, setVoice] = useState(false);
+  /** Live microphone volume, 0–1, for the level meter. */
+  const [level, setLevel] = useState(0);
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [deviceId, setDeviceId] = useState<string | undefined>();
   const room = useRef<Room | null>(null);
+  const lkRef = useRef<typeof import("livekit-client") | null>(null);
+  const meter = useRef<(() => void) | null>(null);
+  /** Made during a tap, so the browser lets it run; a context made later may stay suspended and read silence. */
+  const audioCtx = useRef<AudioContext | null>(null);
+  const agentStateRef = useRef<AgentState>("idle");
+  agentStateRef.current = agentState;
   const audio = useRef<HTMLMediaElement[]>([]);
   const toolRef = useRef(onTool);
   toolRef.current = onTool;
@@ -63,12 +81,59 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
 
   const agent = (): RemoteParticipant | undefined => [...(room.current?.remoteParticipants.values() ?? [])].find((p) => p.isAgent);
 
+  function stopMeter() {
+    meter.current?.();
+    meter.current = null;
+    setLevel(0);
+  }
+
+  /** Measures the mic so people can see they're heard, and says so when nothing at all comes through. */
+  function startMeter() {
+    stopMeter();
+    const r = room.current;
+    const lk = lkRef.current;
+    const ctx = audioCtx.current;
+    const track = r && lk ? r.localParticipant.getTrackPublication(lk.Track.Source.Microphone)?.track : undefined;
+    if (!lk || !ctx || !track || track.kind !== lk.Track.Kind.Audio) return;
+    const m = levelMeter(ctx, track.mediaStreamTrack);
+    let heard = false;
+    let quietFor = 0;
+    const timer = setInterval(() => {
+      const v = m.read();
+      setLevel(v);
+      if (v > HEARD_LEVEL) heard = true;
+      if (heard || agentStateRef.current !== "listening") return;
+      quietFor += 100;
+      // Silence while the agent waits: usually Chrome reading a device that sends nothing (e.g. Teams' virtual mic).
+      if (quietFor === QUIET_MS) {
+        void micLabel().then((label) =>
+          push({ id: nextId(), from: "app", note: `We can't hear anything from ${label}. If you're talking, pick another microphone below, or check your computer's sound input (device and input volume).` }),
+        );
+      }
+    }, 100);
+    meter.current = () => {
+      clearInterval(timer);
+      m.stop();
+    };
+  }
+
+  async function refreshDevices() {
+    const lk = lkRef.current;
+    const r = room.current;
+    if (!lk || !r) return;
+    setDevices(await lk.Room.getLocalDevices("audioinput", false));
+    setDeviceId(r.getActiveDevice("audioinput"));
+  }
+
   const stop = useCallback(async () => {
     const r = room.current;
     room.current = null;
+    stopMeter();
+    setDevices([]);
+    setVoice(false);
+    setLive(false);
     for (const el of audio.current) el.remove();
     audio.current = [];
-    setMicOn(false);
     setAgentState("idle");
     setStatus({ state: "idle" });
     await r?.disconnect();
@@ -77,10 +142,12 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
   const start = useCallback(
     async (withMic: boolean) => {
       if (room.current) return;
+      if (withMic) wakeAudio();
       setStatus({ state: "connecting" });
       setMessages((cur) => (cur.length ? [...cur, { id: nextId(), from: "app", note: "New conversation. Your answers so far are kept." }] : cur));
       try {
         const lk = await import("livekit-client");
+        lkRef.current = lk;
         const res = await fetch("/api/voice/token", { method: "POST" });
         if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't start the conversation. Try again in a moment.");
         const { url, token, identity } = (await res.json()) as { url: string; token: string; identity: string };
@@ -122,6 +189,7 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
           const s = p.attributes["lk.agent.state"];
           if (p !== r.localParticipant && s) setAgentState(s as AgentState);
         });
+        r.on(lk.RoomEvent.MediaDevicesChanged, () => void refreshDevices());
         r.on(lk.RoomEvent.Reconnecting, () => setAgentState("initializing"));
         r.on(lk.RoomEvent.Reconnected, () => setAgentState("listening"));
         r.on(lk.RoomEvent.Disconnected, () => {
@@ -137,22 +205,54 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
         setStatus({ state: "error", message: (e as Error).message });
         return;
       }
-      if (withMic) await setMic(true);
+      if (withMic && (await micOn())) {
+        setVoice(true);
+        startMeter();
+      }
     },
-    // setMic only uses refs and stable setters, so it needn't be a dependency.
+    // micOn only uses refs and stable setters, so it needn't be a dependency.
     [stop, upsert],
   );
 
   /** A blocked microphone is not a broken conversation: say so and carry on in text. */
-  async function setMic(on: boolean) {
+  async function micOn(): Promise<boolean> {
     const r = room.current;
-    if (!r) return;
+    if (!r) return false;
+    if (r.localParticipant.isMicrophoneEnabled) return true;
     try {
-      await r.localParticipant.setMicrophoneEnabled(on);
-      setMicOn(on);
+      await r.localParticipant.setMicrophoneEnabled(true);
+      setLive(true);
+      await refreshDevices();
+      return true;
     } catch {
-      setMicOn(false);
+      setVoice(false);
       push({ id: nextId(), from: "app", note: "Microphone access is blocked in this browser. Allow it in the site settings, or just type." });
+      return false;
+    }
+  }
+
+  async function micLabel(): Promise<string> {
+    const r = room.current;
+    const lk = lkRef.current;
+    if (!r || !lk) return "your microphone";
+    const id = r.getActiveDevice("audioinput");
+    const d = (await lk.Room.getLocalDevices("audioinput", false)).find((x) => x.deviceId === id);
+    return d?.label ? `"${d.label}"` : "your microphone";
+  }
+
+  /** Called synchronously inside a tap. */
+  function wakeAudio() {
+    const ctx = (audioCtx.current ??= new AudioContext());
+    if (ctx.state !== "running") void ctx.resume();
+  }
+
+  async function toAgent(method: string, payload = "") {
+    const a = agent();
+    if (!room.current || !a) return;
+    try {
+      await room.current.localParticipant.performRpc({ destinationIdentity: a.identity, method, payload });
+    } catch {
+      /* the agent may be restarting; the next turn tries again */
     }
   }
 
@@ -166,8 +266,29 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     [push],
   );
 
+  /** Mutes or unmutes the microphone; while it's live the agent hears everything and answers when the homeowner pauses. */
   const toggleMic = useCallback(async () => {
-    if (room.current) await setMic(!room.current.localParticipant.isMicrophoneEnabled);
+    const r = room.current;
+    if (!r) return;
+    wakeAudio();
+    if (r.localParticipant.isMicrophoneEnabled) {
+      await r.localParticipant.setMicrophoneEnabled(false);
+      setLive(false);
+      stopMeter();
+      return;
+    }
+    if (await micOn()) {
+      setVoice(true);
+      startMeter();
+    }
+  }, []);
+
+  const selectDevice = useCallback(async (id: string) => {
+    const r = room.current;
+    if (!r) return;
+    await r.switchActiveDevice("audioinput", id);
+    setDeviceId(id);
+    if (r.localParticipant.isMicrophoneEnabled) startMeter();
   }, []);
 
   const toggleMute = useCallback(() => {
@@ -181,22 +302,22 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
   const notify = useCallback(
     async (note: string, forAgent: string) => {
       push({ id: nextId(), from: "app", note });
-      const a = agent();
-      if (!room.current || !a) return;
-      try {
-        await room.current.localParticipant.performRpc({ destinationIdentity: a.identity, method: "app_event", payload: forAgent });
-      } catch {
-        /* the agent may be mid-reply; the note stays visible */
-      }
+      await toAgent("app_event", forAgent);
     },
     [push],
   );
 
   const showUpload = useCallback((task: AnalyzeTask) => push({ id: nextId(), from: "app", upload: task }), [push]);
 
-  useEffect(() => () => void room.current?.disconnect(), []);
+  useEffect(
+    () => () => {
+      void room.current?.disconnect();
+      void audioCtx.current?.close();
+    },
+    [],
+  );
 
-  return { status, agentState, messages, micOn, muted, start, stop, sendText, toggleMic, toggleMute, notify, showUpload };
+  return { status, agentState, messages, micOn: live, voice, muted, level, devices, deviceId, start, stop, sendText, toggleMic, toggleMute, selectDevice, notify, showUpload };
 }
 
 export type Conversation = ReturnType<typeof useConversation>;

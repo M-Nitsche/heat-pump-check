@@ -4,6 +4,7 @@ import { SOURCE_LABEL, type FieldSource } from "../lib/sources";
 const TITLE: Record<FieldSource, string> = {
   example: "From the example home",
   you: "Entered by you",
+  range: "You picked a range; we calculate with its middle",
   bill: "Read from your energy bill by AI. Please check it",
   photo: "Read from your photo by AI. Please check it",
   chat: "Said or typed in the conversation. Please check it",

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import type { AgentState, Conversation } from "../../chat/useConversation";
 import type { Assessment, BuildingInput, Verdict } from "../../engine/types";
 import type { Sources } from "../../lib/sources";
@@ -151,17 +151,42 @@ export function TalkScreen(props: {
                   <i aria-hidden /> {STATE_LABEL[conv.agentState]}
                 </span>
                 <form className="composer" onSubmit={send}>
-                  <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} aria-label={conv.micOn ? "Mute your microphone" : "Turn on your microphone"}>
-                    <Icon name={conv.micOn ? "mic" : "micOff"} />
+                  <button
+                    type="button"
+                    className={`mic${conv.micOn ? " on" : ""}`}
+                    style={{ "--level": Math.min(1, conv.level * 8) } as CSSProperties}
+                    aria-pressed={conv.micOn}
+                    onClick={conv.toggleMic}
+                    aria-label={conv.micOn ? "Mute your microphone" : "Turn your microphone on"}
+                    title={conv.micOn ? "Listening: just talk. Tap to mute." : "Turn your microphone on"}
+                  >
+                    <Icon name="mic" />
                   </button>
-                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder={conv.micOn ? "Talk, or type here…" : "Type your answer…"} aria-label="Your message" />
+                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder={conv.micOn ? "Just talk, or type here…" : "Type your answer…"} aria-label="Your message" />
                   <button type="submit" className="btn" disabled={!text.trim()}>
                     Send
                   </button>
                 </form>
               </div>
             </div>
+            {conv.voice && (
+              <p className={`ptt-hint small${conv.micOn ? " on" : ""}`} aria-live="polite">
+                {conv.micOn ? "Just talk: the assistant answers when you pause." : "Your microphone is muted. Tap it to talk again."}
+              </p>
+            )}
             <div className="chat-foot small">
+              {conv.voice && conv.devices.length > 1 && (
+                <label className="device">
+                  Microphone
+                  <select value={conv.deviceId ?? ""} onChange={(e) => void conv.selectDevice(e.target.value)}>
+                    {conv.devices.map((d, i) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label || `Microphone ${i + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <button type="button" className="link" onClick={conv.toggleMute}>
                 {conv.muted ? "Turn the assistant's voice on" : "Mute the assistant's voice"}
               </button>
@@ -187,8 +212,8 @@ export function ConversationDock({ conv, onOpen }: { conv: Conversation; onOpen:
       <button type="button" className="link" onClick={onOpen}>
         Back to the chat
       </button>
-      <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} aria-label={conv.micOn ? "Mute your microphone" : "Turn on your microphone"}>
-        <Icon name={conv.micOn ? "mic" : "micOff"} />
+      <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} aria-label={conv.micOn ? "Mute your microphone" : "Turn your microphone on"}>
+        <Icon name="mic" />
       </button>
     </div>
   );

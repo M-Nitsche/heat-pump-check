@@ -1,6 +1,7 @@
 import "./env.ts";
 import { type JobContext, ServerOptions, cli, defineAgent, llm, voice } from "@livekit/agents";
 import * as openai from "@livekit/agents-plugin-openai";
+import { AudioStream, RoomEvent, TrackKind, type RemoteTrack } from "@livekit/rtc-node";
 import { fileURLToPath } from "node:url";
 import { AGENT_INSTRUCTIONS } from "../src/chat/instructions.ts";
 import { TOOL_SPECS } from "../src/chat/toolSpecs.ts";
@@ -13,6 +14,7 @@ import { AGENT_NAME, DEV_AGENT_NAME, MAX_SESSION_MINUTES } from "../src/shared/v
 
 const RPC_TIMEOUT_MS = 15_000;
 const GOODBYE_MS = 10_000;
+const MIC_LOG_MS = 10_000;
 const dev = process.argv.includes("dev");
 
 export default defineAgent({
@@ -45,9 +47,34 @@ export default defineAgent({
       llm: new openai.realtime.RealtimeModel({
         model: process.env.OPENAI_REALTIME_MODEL || undefined,
         voice: process.env.OPENAI_REALTIME_VOICE || undefined,
+        // Hands-free: the model's own turn detection decides when the homeowner has finished.
+        // No server-side noise reduction: the browser already suppresses noise, and "near_field"
+        // filtered out a laptop mic's voice at arm's length (empty transcripts).
       }),
       maxToolSteps: 6,
     });
+
+    // The homeowner's mic level in the log every few seconds, to tell a silent input device
+    // (level 0.0000, e.g. Chrome reading Teams' virtual mic) from a recognition problem.
+    const mic = { seconds: 0, sumSq: 0, samples: 0 };
+    const measure = async (track: RemoteTrack) => {
+      for await (const frame of new AudioStream(track)) {
+        mic.seconds += frame.samplesPerChannel / frame.sampleRate;
+        for (const v of frame.data) mic.sumSq += (v / 32768) ** 2;
+        mic.samples += frame.data.length;
+      }
+    };
+    const isMic = (track: RemoteTrack, identity: string) => identity === homeowner.identity && track.kind === TrackKind.KIND_AUDIO;
+    ctx.room.on(RoomEvent.TrackSubscribed, (track, _pub, p) => {
+      if (isMic(track, p.identity)) void measure(track);
+    });
+    for (const pub of homeowner.trackPublications.values()) if (pub.track && isMic(pub.track, homeowner.identity)) void measure(pub.track);
+    const micLog = setInterval(() => {
+      if (!mic.samples) return;
+      console.log(`[mic] ${homeowner.identity}: ${mic.seconds.toFixed(1)} s, level ${Math.sqrt(mic.sumSq / mic.samples).toFixed(4)}`);
+      Object.assign(mic, { seconds: 0, sumSq: 0, samples: 0 });
+    }, MIC_LOG_MS);
+    ctx.addShutdownCallback(async () => clearInterval(micLog));
 
     // The browser tells the agent about things that happen outside the conversation, e.g. an upload that was read.
     me.registerRpcMethod("app_event", async (data) => {

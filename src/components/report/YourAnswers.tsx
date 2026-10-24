@@ -9,7 +9,7 @@ import { Icon, type IconName } from "../ui";
 // and photos as thumbnails next to what was read from them. Tap a thumbnail to see it large.
 
 type Key = keyof BuildingInput;
-type Group = "bill" | "photo" | "chat" | "you" | "example" | "assumed" | "missing";
+type Group = "bill" | "photo" | "chat" | "you" | "range" | "example" | "assumed" | "missing";
 
 const HEATING = { radiators: "Radiators", underfloor: "Underfloor heating", mixed: "Radiators + underfloor", none: "No water-based heating" } as const;
 const OUTDOOR = { yes: "Space for the outdoor unit", unsure: "Outdoor spot: not sure yet", no: "No space for an outdoor unit" } as const;
@@ -24,6 +24,7 @@ const GROUPS: [Group, IconName, string, string?][] = [
   ["photo", "camera", "From your photos"],
   ["chat", "mic", "From the chat"],
   ["you", "pencil", "From you"],
+  ["range", "pencil", "Picked from a range", "Your best guess where you didn't know the exact value."],
   ["example", "home", "Example data"],
   ["assumed", "info", "Assumed by us", "We calculate with these until you tell us."],
   ["missing", "question", "Still unknown", "Adding these makes the result more reliable."],
@@ -128,7 +129,7 @@ export function YourAnswers({ a, input: b, sources, bill, radiatorPhotos, outdoo
 
   // A photo "owns" the fields it filled in, as long as nobody changed them since.
   const ownedByPhotos = new Set(radiatorPhotos.flatMap((p) => p.usedFor.filter((k) => sources[k] === "photo")));
-  const chips: Record<Group, string[]> = { bill: [], photo: [], chat: [], you: [], example: [], assumed: [], missing: [] };
+  const chips: Record<Group, string[]> = { bill: [], photo: [], chat: [], you: [], range: [], example: [], assumed: [], missing: [] };
   for (const key of ORDER) {
     if (key === "pipe_system" && (b.heat_distribution === "underfloor" || b.heat_distribution === "none")) continue;
     const text = known(key, b);
@@ -197,6 +198,7 @@ export function YourAnswers({ a, input: b, sources, bill, radiatorPhotos, outdoo
       ) : null,
     chat: chips.chat.length ? <ChipList items={chips.chat} /> : null,
     you: chips.you.length ? <ChipList items={chips.you} /> : null,
+    range: chips.range.length ? <ChipList items={chips.range} /> : null,
     example: chips.example.length ? <ChipList items={chips.example} /> : null,
     assumed: chips.assumed.length ? <ChipList items={chips.assumed} dashed /> : null,
     missing: chips.missing.length ? <ChipList items={chips.missing} dashed /> : null,

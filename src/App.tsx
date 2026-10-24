@@ -5,9 +5,8 @@ import { useConversation, useVoiceAvailable } from "./chat/useConversation";
 import { AnswersDrawer } from "./components/AnswersDrawer";
 import { ConversationDock, TalkScreen } from "./components/chat/TalkScreen";
 import { Calibration } from "./components/Calibration";
-import { StepBill } from "./components/flow/StepBill";
-import { StepFacts } from "./components/flow/StepFacts";
-import { StepPhotos } from "./components/flow/StepPhotos";
+import { StepAddress } from "./components/flow/StepAddress";
+import { Questions } from "./components/flow/Questions";
 import { Intro, type Screen } from "./components/flow/Wizard";
 import { Report } from "./components/report/Report";
 import { Icon } from "./components/ui";
@@ -19,6 +18,7 @@ import { applyScenarios, scenarioOptions, whatIf } from "./engine/whatIf";
 import { loadExamples } from "./examples";
 import { markDone, NO_PROGRESS, type Progress } from "./questions/flow";
 import type { AnalyzeTask } from "./shared/aiSchemas";
+import type { Place } from "./lib/geocode";
 import { sourcesOf, withSource, type FieldSource, type Sources } from "./lib/sources";
 import type { BillEvidence, OutdoorEvidence, RadiatorEvidence } from "./lib/evidence";
 
@@ -58,6 +58,8 @@ export default function App() {
   const [bill, setBillState] = useState<BillEvidence | null>(null);
   const [radiatorPhotos, setRadiatorPhotos] = useState<RadiatorEvidence[]>([]);
   const [outdoor, setOutdoor] = useState<OutdoorEvidence | null>(null);
+  // Kept beside the input, not in it: the address only decides whether the home lies in the service area, not the verdict.
+  const [address, setAddress] = useState<Place | null>(null);
   const [drawer, setDrawer] = useState(false);
   // Bumped whenever the home changes, so steps remount and drop AI answers for the previous home.
   const [generation, setGeneration] = useState(0);
@@ -128,6 +130,7 @@ export default function App() {
     setBill(null);
     setRadiatorPhotos([]);
     setOutdoor(null);
+    setAddress(null);
     setProgress(NO_PROGRESS);
     setGeneration((g) => g + 1);
   }
@@ -146,7 +149,7 @@ export default function App() {
     case "intro":
       page = (
         <Intro
-          onStart={() => go("bill")}
+          onStart={() => go("address")}
           onTalk={voiceAvailable ? () => go("talk") : undefined}
           onExample={() => {
             loadHome(DEMO_ID);
@@ -155,23 +158,29 @@ export default function App() {
         />
       );
       break;
-    case "bill":
-      page = <StepBill key={generation} {...stepProps} bill={bill} onBill={setBill} />;
+    case "address":
+      page = <StepAddress {...stepProps} address={address} onAddress={setAddress} />;
       break;
-    case "photos":
+    case "questions":
       page = (
-        <StepPhotos
+        <Questions
           key={generation}
-          {...stepProps}
+          input={input}
+          sources={sources}
+          assumed={base.assumedInputs}
+          progress={progress}
+          setProgress={setProgress}
+          edit={edit}
+          onBack={() => go("address")}
+          onDone={() => go("report")}
+          bill={bill}
+          onBill={setBill}
           outdoor={outdoor}
           onOutdoor={setOutdoor}
           onRadiatorUsed={addRadiatorPhoto}
           onRadiatorsCleared={() => setRadiatorPhotos([])}
         />
       );
-      break;
-    case "facts":
-      page = <StepFacts key={generation} {...stepProps} progress={progress} onProgress={setProgress} openDetails={() => setDrawer(true)} />;
       break;
     case "talk":
       page = (
@@ -203,6 +212,7 @@ export default function App() {
           bill={bill}
           radiatorPhotos={radiatorPhotos}
           outdoor={outdoor}
+          address={address}
           onEdit={() => setDrawer(true)}
         />
       );

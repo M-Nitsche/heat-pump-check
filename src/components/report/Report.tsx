@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { Assessment, BuildingInput, WhatIfResult } from "../../engine/types";
 import type { Scenario } from "../../engine/whatIf";
+import type { Place } from "../../lib/geocode";
 import type { Sources } from "../../lib/sources";
 import type { BillEvidence, OutdoorEvidence, RadiatorEvidence } from "../../lib/evidence";
+import { AreaNote } from "../flow/StepAddress";
 import { Card } from "../ui";
 import { CostBars, FlowScale, LoadStrip } from "./Charts";
 import { Details } from "./Details";
@@ -27,6 +29,7 @@ interface Props {
   bill: BillEvidence | null;
   radiatorPhotos: RadiatorEvidence[];
   outdoor: OutdoorEvidence | null;
+  address: Place | null;
   onEdit: () => void;
 }
 
@@ -45,6 +48,7 @@ export function Report(p: Props) {
         </div>
       )}
       <Hero a={a} input={p.shownInput} title={p.title} hasWhatIf={p.options.length > 0} />
+      {p.address && <AreaNote address={p.address} compact />}
       <YourAnswers a={p.base} input={p.input} sources={p.sources} bill={p.bill} radiatorPhotos={p.radiatorPhotos} outdoor={p.outdoor} onEdit={p.onEdit} />
       <Kpis a={a} input={p.shownInput} />
       <NextStep

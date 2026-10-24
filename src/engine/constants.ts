@@ -57,6 +57,8 @@ export const MIN_COST_DELTA_EUR = 10;
 export const INSULATION_GATE_YEAR = 1979;
 /** ours: boilers usually last 20–25 years, so from this age a replacement is due anyway. */
 export const BOILER_DUE_YEARS = 20;
+/** challenge: from this construction year the age table already gives the modern band, so renovation doesn't matter. */
+export const MODERN_BUILD_YEAR = 2002;
 /** Household size assumed when unknown. */
 export const DEFAULT_PERSONS = 2;
 
