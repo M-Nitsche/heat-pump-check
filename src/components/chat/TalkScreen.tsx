@@ -6,6 +6,7 @@ import { applies, displayValue, nextStep, progressOf, type Progress } from "../.
 import { QUESTIONS, SECTIONS, type Question } from "../../questions/tree";
 import { SourceBadge } from "../SourceBadge";
 import { ChatUpload, type UploadHandlers } from "./ChatUpload";
+import { Mascot, moodOf } from "./Mascot";
 
 const STATE_LABEL: Record<AgentState, string> = {
   initializing: "Getting ready…",
@@ -99,7 +100,8 @@ export function TalkScreen(props: {
     <div className="talk">
       <section className={`card chat${connected ? " on" : ""}`}>
         <div className="chat-head">
-          <div>
+          {connected && <Mascot mood={moodOf(conv.agentState)} width={84} />}
+          <div className="chat-title">
             <div className="kicker">Talk it through</div>
             <h2>Tell us about your home</h2>
           </div>
@@ -112,6 +114,7 @@ export function TalkScreen(props: {
 
         {!connected ? (
           <div className="chat-start">
+            <Mascot mood={conv.status.state === "connecting" ? "thinking" : "idle"} width={200} className="hello" />
             <p className="muted">
               Answer by voice or by typing, in any order. "I don't know" is always fine. The assistant only asks and explains: the result comes from the
               same rules as the guided check.
@@ -175,9 +178,8 @@ export function ConversationDock({ conv, onOpen }: { conv: Conversation; onOpen:
   if (conv.status.state !== "connected") return null;
   return (
     <div className="dock" role="region" aria-label="Conversation">
-      <span className={`agent-state s-${conv.agentState}`}>
-        <i aria-hidden /> {STATE_LABEL[conv.agentState]}
-      </span>
+      <Mascot mood={moodOf(conv.agentState)} width={46} />
+      <span className={`agent-state s-${conv.agentState}`}>{STATE_LABEL[conv.agentState]}</span>
       <button type="button" className="link" onClick={onOpen}>
         Back to the chat
       </button>
