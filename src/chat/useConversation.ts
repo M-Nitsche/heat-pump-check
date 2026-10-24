@@ -61,6 +61,8 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
   const room = useRef<Room | null>(null);
   const lkRef = useRef<typeof import("livekit-client") | null>(null);
   const meter = useRef<(() => void) | null>(null);
+  /** Whether the open turn picked up any sound at all. */
+  const turnHeard = useRef(false);
   /** Made during a tap, so the browser lets it run; a context made later may stay suspended and read silence. */
   const audioCtx = useRef<AudioContext | null>(null);
   const agentStateRef = useRef<AgentState>("idle");
@@ -104,7 +106,7 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     const timer = setInterval(() => {
       const v = m.read();
       setLevel(v);
-      if (v > HEARD_LEVEL) heard = true;
+      if (v > HEARD_LEVEL) heard = turnHeard.current = true;
       if (heard || agentStateRef.current !== "listening") return;
       quietFor += 100;
       if (quietFor === QUIET_MS) {
@@ -230,6 +232,15 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     }
   }
 
+  async function micLabel(): Promise<string> {
+    const r = room.current;
+    const lk = lkRef.current;
+    if (!r || !lk) return "your microphone";
+    const id = r.getActiveDevice("audioinput");
+    const d = (await lk.Room.getLocalDevices("audioinput", false)).find((x) => x.deviceId === id);
+    return d?.label ? `"${d.label}"` : "your microphone";
+  }
+
   /** Called synchronously inside a tap. */
   function wakeAudio() {
     const ctx = (audioCtx.current ??= new AudioContext());
@@ -272,6 +283,7 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
         return;
       }
       setVoice(true);
+      turnHeard.current = false;
       // Drops whatever the open mic picked up before this tap.
       await toAgent("start_turn");
       startMeter();
@@ -281,7 +293,13 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     setTalking(false);
     await new Promise((done) => setTimeout(done, END_TURN_TAIL_MS));
     stopMeter();
-    await toAgent("end_turn");
+    if (turnHeard.current) {
+      await toAgent("end_turn");
+      return;
+    }
+    // A turn of pure silence: the browser is reading a microphone that delivers nothing.
+    await toAgent("cancel_turn");
+    push({ id: nextId(), from: "app", note: `We didn't hear anything in that turn: the browser got only silence from ${await micLabel()}. Pick another microphone below, or check your computer's sound input (device and input volume).` });
   }, []);
 
   const selectDevice = useCallback(async (id: string) => {
