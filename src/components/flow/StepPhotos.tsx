@@ -1,14 +1,18 @@
 import { useState } from "react";
-import { radiatorPatch, useAnalyze, usableSize, type OutdoorResult, type RadiatorResult } from "../../lib/uploads";
+import type { BuildingInput } from "../../engine/types";
+import type { OutdoorEvidence, RadiatorEvidence } from "../../lib/evidence";
+import { radiatorPatch, useAnalyze, usableSize, type RadiatorResult } from "../../lib/uploads";
 import { DropButton } from "../ui";
 import { PRIVACY_HINT, StepFrame, type StepProps } from "./Wizard";
 
-export interface Outdoor {
-  r: OutdoorResult;
-  preview?: string;
+interface Props extends StepProps {
+  outdoor: OutdoorEvidence | null;
+  onOutdoor: (o: OutdoorEvidence) => void;
+  onRadiatorUsed: (e: Omit<RadiatorEvidence, "id">) => void;
+  onRadiatorsCleared: () => void;
 }
 
-export function StepPhotos(props: StepProps & { outdoor: Outdoor | null; onOutdoor: (o: Outdoor) => void }) {
+export function StepPhotos(props: Props) {
   const { input, edit, outdoor } = props;
   const radiatorAi = useAnalyze("radiator");
   const outdoorAi = useAnalyze("outdoor");
@@ -25,7 +29,9 @@ export function StepPhotos(props: StepProps & { outdoor: Outdoor | null; onOutdo
   }
   function apply() {
     if (!radiator) return;
-    edit(radiatorPatch(input, radiator.r, count), "photo");
+    const patch = radiatorPatch(input, radiator.r, count);
+    edit(patch, "photo");
+    props.onRadiatorUsed({ ...radiator, count, usedFor: Object.keys(patch) as (keyof BuildingInput)[] });
     setRadiator(null);
     setCount(1);
   }
@@ -82,7 +88,10 @@ export function StepPhotos(props: StepProps & { outdoor: Outdoor | null; onOutdo
       {!!input.radiators?.length && (
         <p className="small">
           In your result: {input.radiators.map((x) => `${x.count}× type ${x.type} ${x.heightMm}×${x.lengthMm} mm`).join(", ")}{" "}
-          <button type="button" className="link" onClick={() => edit({ radiators: [] }, "photo")}>
+          <button type="button" className="link" onClick={() => {
+              edit({ radiators: [] }, "photo");
+              props.onRadiatorsCleared();
+            }}>
             clear
           </button>
         </p>

@@ -3,7 +3,7 @@ import { AnswersDrawer } from "./components/AnswersDrawer";
 import { Calibration } from "./components/Calibration";
 import { StepBill } from "./components/flow/StepBill";
 import { StepFacts } from "./components/flow/StepFacts";
-import { StepPhotos, type Outdoor } from "./components/flow/StepPhotos";
+import { StepPhotos } from "./components/flow/StepPhotos";
 import { Intro, type Screen } from "./components/flow/Wizard";
 import { Report } from "./components/report/Report";
 import type { DatasetBuilding } from "./data";
@@ -13,7 +13,7 @@ import type { BuildingInput } from "./engine/types";
 import { applyScenarios, scenarioOptions, whatIf } from "./engine/whatIf";
 import { loadExamples } from "./examples";
 import { sourcesOf, withSource, type FieldSource, type Sources } from "./lib/sources";
-import type { BillResult } from "./lib/uploads";
+import type { BillEvidence, OutdoorEvidence, RadiatorEvidence } from "./lib/evidence";
 
 const EMPTY: BuildingInput = {
   construction_year: null,
@@ -45,8 +45,10 @@ export default function App() {
   const [input, setInput] = useState<BuildingInput>(EMPTY);
   const [sources, setSources] = useState<Sources>({});
   const [active, setActive] = useState<string[]>([]);
-  const [bill, setBill] = useState<BillResult | null>(null);
-  const [outdoor, setOutdoor] = useState<Outdoor | null>(null);
+  // What was uploaded and read, so the result can show which answer came from which file.
+  const [bill, setBillState] = useState<BillEvidence | null>(null);
+  const [radiatorPhotos, setRadiatorPhotos] = useState<RadiatorEvidence[]>([]);
+  const [outdoor, setOutdoor] = useState<OutdoorEvidence | null>(null);
   const [drawer, setDrawer] = useState(false);
   // Bumped whenever the home changes, so steps remount and drop AI answers for the previous home.
   const [generation, setGeneration] = useState(0);
@@ -72,6 +74,12 @@ export default function App() {
     setSources((s) => withSource(s, patch as BuildingInput, Object.keys(patch) as (keyof BuildingInput)[], source));
   }, []);
   const closeDrawer = useCallback(() => setDrawer(false), []);
+  const setBill = useCallback((next: BillEvidence | null) => {
+    setBillState((cur) => {
+      if (cur?.pdfUrl && cur.pdfUrl !== next?.pdfUrl) URL.revokeObjectURL(cur.pdfUrl);
+      return next;
+    });
+  }, []);
 
   function loadHome(id: string | null) {
     const next = id === DEMO_ID ? DEMO_HOME : id && examples ? toInput(examples, id) : EMPTY;
@@ -80,6 +88,7 @@ export default function App() {
     setSources(id ? sourcesOf(next, "example") : {});
     setActive([]);
     setBill(null);
+    setRadiatorPhotos([]);
     setOutdoor(null);
     setGeneration((g) => g + 1);
   }
@@ -110,7 +119,16 @@ export default function App() {
       page = <StepBill key={generation} {...stepProps} bill={bill} onBill={setBill} />;
       break;
     case "photos":
-      page = <StepPhotos key={generation} {...stepProps} outdoor={outdoor} onOutdoor={setOutdoor} />;
+      page = (
+        <StepPhotos
+          key={generation}
+          {...stepProps}
+          outdoor={outdoor}
+          onOutdoor={setOutdoor}
+          onRadiatorUsed={(e) => setRadiatorPhotos((cur) => [...cur, { ...e, id: Date.now() }])}
+          onRadiatorsCleared={() => setRadiatorPhotos([])}
+        />
+      );
       break;
     case "facts":
       page = <StepFacts key={generation} {...stepProps} openDetails={() => setDrawer(true)} />;
@@ -129,6 +147,8 @@ export default function App() {
           onToggle={(id) => setActive((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
           onResetWhatIf={() => setActive([])}
           outcomes={outcomes}
+          bill={bill}
+          radiatorPhotos={radiatorPhotos}
           outdoor={outdoor}
           onEdit={() => setDrawer(true)}
         />

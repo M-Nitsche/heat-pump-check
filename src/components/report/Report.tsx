@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Assessment, BuildingInput, WhatIfResult } from "../../engine/types";
 import type { Scenario } from "../../engine/whatIf";
 import type { Sources } from "../../lib/sources";
-import type { Outdoor } from "../flow/StepPhotos";
+import type { BillEvidence, OutdoorEvidence, RadiatorEvidence } from "../../lib/evidence";
 import { Card } from "../ui";
 import { CostBars, FlowScale, LoadStrip } from "./Charts";
 import { Details } from "./Details";
@@ -24,7 +24,9 @@ interface Props {
   onToggle: (id: string) => void;
   onResetWhatIf: () => void;
   outcomes: WhatIfResult;
-  outdoor: Outdoor | null;
+  bill: BillEvidence | null;
+  radiatorPhotos: RadiatorEvidence[];
+  outdoor: OutdoorEvidence | null;
   onEdit: () => void;
 }
 
@@ -43,7 +45,7 @@ export function Report(p: Props) {
         </div>
       )}
       <Hero a={a} input={p.shownInput} title={p.title} hasWhatIf={p.options.length > 0} />
-      <YourAnswers a={p.base} input={p.input} sources={p.sources} onEdit={p.onEdit} />
+      <YourAnswers a={p.base} input={p.input} sources={p.sources} bill={p.bill} radiatorPhotos={p.radiatorPhotos} outdoor={p.outdoor} onEdit={p.onEdit} />
       <Kpis a={a} input={p.shownInput} />
       <NextStep
         a={a}
