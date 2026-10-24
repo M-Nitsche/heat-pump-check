@@ -7,6 +7,7 @@ import {
   HOT_WATER_KWH_PER_PERSON,
   IMPLAUSIBLY_LOW_W_PER_M2,
   INSULATION_HINT_W_PER_M2,
+  KFW_458,
   LARGE_LOAD_KW,
   MIN_M2_PER_ROOM,
   MODERN_U_VALUE,
@@ -22,6 +23,7 @@ import {
 import { estimateCosts } from "./costs";
 import { estimateFlow, radiatorInventory } from "./flow";
 import { estimateHeatLoad, hotWaterKwh } from "./heatLoad";
+import { estimateInvestment } from "./investment";
 import { extractSignals, type Signals } from "./signals";
 import type {
   Assessment,
@@ -403,6 +405,7 @@ export function assess(raw: BuildingInput): Assessment {
   const hw = hotWaterKwh(b, s);
   const usefulHeatFactor = USEFUL_HEAT_FACTOR[b.energy_carrier ?? "gas"];
   const costs = estimateCosts(b, heatLoad, flow, hw, usefulHeatFactor);
+  const investment = estimateInvestment(b, heatLoad, flow, costs, b.pipe_system === "single-pipe");
 
   const checks = [...loadChecks(b, heatLoad, s), ...distributionChecks(b, flow, s), ...contextChecks(b, s, ignored)];
 
@@ -457,6 +460,20 @@ export function assess(raw: BuildingInput): Assessment {
       source: "our assumption",
     },
   ];
+  if (investment) {
+    assumptions.push(
+      {
+        label: "Upfront costs",
+        value: "German market prices incl. VAT, per item as a range; real offers 2025/26 ranged 21,099–54,168 €",
+        source: "Verbraucherzentrale Rheinland-Pfalz, ADAC, consumer guides (Oct 2026) + our assumptions",
+      },
+      {
+        label: "Subsidy",
+        value: `KfW 458: ${KFW_458.baseRate * 100} % base, +${KFW_458.climateSpeedBonus * 100} % climate speed bonus, income bonus; at most ${KFW_458.maxRate * 100} % (${KFW_458.maxRateLowIncome * 100} % for low incomes) of up to ${KFW_458.eligibleCostCapEur.toLocaleString("en")} € (until ${KFW_458.capValidUntil})`,
+        source: "kfw.de, rules from 21 Jul 2026",
+      },
+    );
+  }
   if (costs?.fuelPriceLabel) assumptions.push({ label: "Fuel price today", value: costs.fuelPriceLabel, source: "challenge fixed prices" });
   if (heatLoad.area) {
     assumptions.push({
@@ -475,6 +492,7 @@ export function assess(raw: BuildingInput): Assessment {
     heatLoad,
     flow,
     costs,
+    investment,
     checks,
     assumptions,
     technicianChecklist,

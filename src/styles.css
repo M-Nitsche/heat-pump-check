@@ -426,3 +426,24 @@ button.kpi.open { box-shadow: inset 0 -3px 0 var(--aqua); }
   button.kpi:hover .kpi-how, .explain-toggle:hover { text-decoration-thickness: 2px; }
   .thumb:hover { border-color: var(--ink); }
 }
+
+/* Four KPI tiles: 2 × 2 with dividers, one column on phones (base rule above). */
+.kpis > .kpi:nth-child(4) { order: 7; }
+@media (min-width: 561px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis > .kpi:nth-child(3) { border-left: 0; padding-left: 0; }
+  .kpis > .kpi:nth-child(n + 3) { border-top: 1px solid var(--border); }
+}
+@media (max-width: 560px) {
+  .kpi-explain.for-invest { order: 8; }
+}
+table.invest { margin: 8px 0; font-size: 14px; }
+table.invest td { padding: 9px 6px; }
+table.invest td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; width: 1%; }
+table.invest tr.total td { font-weight: 700; color: var(--ink); border-top: 2px solid var(--ink); }
+table.invest tr.current td { background: var(--aqua-soft); }
+.applies { display: inline-block; font-size: 11px; font-weight: 600; border-radius: 4px; padding: 0 6px; line-height: 18px; margin-left: 4px; }
+.applies.yes { color: var(--green); background: var(--green-bg); }
+.applies.maybe { color: var(--yellow-text); background: var(--yellow-bg); }
+.applies.no { color: var(--muted); background: var(--bg); }
+ul.plain { margin: 4px 0 8px; padding-left: 18px; font-size: 14px; }

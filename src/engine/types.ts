@@ -114,6 +114,41 @@ export interface CostResult {
   fuelPriceEurPerKwh: number | null;
 }
 
+export interface CostItem {
+  id: string;
+  label: string;
+  eur: Range;
+  /** Why it is in the estimate, or when it is needed. */
+  note: string;
+  source: string;
+}
+
+export interface SubsidyScenario {
+  id: "base" | "climate" | "income";
+  label: string;
+  rate: number;
+  grantEur: Range;
+  /** Whether the condition is met for this home, from what we know. */
+  applies: "yes" | "maybe" | "no";
+  condition: string;
+}
+
+export interface InvestmentResult {
+  /** Heat pump size the unit price is based on (kW). */
+  sizeKw: number;
+  items: CostItem[];
+  total: Range;
+  /** Things that can add cost but can't be priced without an on-site visit. */
+  notIncluded: string[];
+  subsidies: SubsidyScenario[];
+  /** Net cost with the subsidy that clearly applies (base, plus the climate bonus when the old heating qualifies). */
+  netRate: number;
+  net: Range;
+  /** Net cost ÷ yearly savings on running costs; null when there are no savings to compare with. */
+  paybackYears: Range | null;
+  market: { low: number; high: number; mean: number };
+}
+
 export type Verdict = "green" | "yellow" | "red";
 
 /** A value the engine filled in for an empty field: a default ("assumed") or derived from other inputs ("estimated"). */
@@ -152,6 +187,7 @@ export interface Assessment {
   heatLoad: HeatLoadResult;
   flow: FlowResult;
   costs: CostResult | null;
+  investment: InvestmentResult | null;
   checks: Check[];
   assumptions: Assumption[];
   technicianChecklist: string[];

@@ -5,6 +5,8 @@ import { KpiExplainer, VerdictExplainer, type Kpi } from "./Explain";
 
 const VERDICT_LABEL: Record<Verdict, string> = { green: "Likely suitable", yellow: "Check first", red: "Not ready as is" };
 const CONFIDENCE_LEVEL = { low: 1, medium: 2, high: 3 } as const;
+/** Thousands, for the tile: 24,300 → "24k". */
+const k = (v: number) => `${Math.round(v / 1000)}k`;
 
 export function Hero({ a, input, title, hasWhatIf }: { a: Assessment; input: BuildingInput; title: string; hasWhatIf: boolean }) {
   const [open, setOpen] = useState(false);
@@ -70,6 +72,12 @@ export function Kpis({ a, input }: { a: Assessment; input: BuildingInput }) {
           save ? (save.low > 0 ? `${eur(save.low)}+` : save.high > 0 ? `up to ${eur(save.high)}` : "none") : "n/a",
           save ? (save.low > 0 ? `up to ${eur(save.high)} per year` : "per year") : "no comparison price",
           save && save.high > 0 ? " save" : "",
+        )}
+        {tile(
+          "invest",
+          "Upfront cost",
+          a.investment ? `${Math.round(a.investment.total.low / 1000)}–${k(a.investment.total.high)} €` : "n/a",
+          a.investment ? `after subsidy from ${eur(a.investment.net.low)}` : "add your bill",
         )}
         {/* Inside the grid: CSS places it under the row on wide screens, right under its tile on phones. */}
         {open && (
