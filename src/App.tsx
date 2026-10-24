@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnswersDrawer } from "./components/AnswersDrawer";
 import { Calibration } from "./components/Calibration";
 import { StepBill } from "./components/flow/StepBill";
@@ -6,10 +6,12 @@ import { StepFacts } from "./components/flow/StepFacts";
 import { StepPhotos, type Outdoor } from "./components/flow/StepPhotos";
 import { Intro, type Screen } from "./components/flow/Wizard";
 import { Report } from "./components/report/Report";
-import { allBuildings } from "./data";
+import type { DatasetBuilding } from "./data";
+import { DEMO_HOME } from "./demoHome";
 import { assess } from "./engine/assess";
 import type { BuildingInput } from "./engine/types";
 import { applyScenarios, scenarioOptions, whatIf } from "./engine/whatIf";
+import { loadExamples } from "./examples";
 import { sourcesOf, withSource, type FieldSource, type Sources } from "./lib/sources";
 import type { BillResult } from "./lib/uploads";
 
@@ -25,17 +27,19 @@ const EMPTY: BuildingInput = {
   persons_in_household: null,
   hot_water_via_heating: null,
 };
-const DEMO_HOME = "example";
+const DEMO_ID = "demo";
 
 // Strip the dataset's reference answers so the engine only sees homeowner inputs.
-function toInput(id: string): BuildingInput {
-  const b = allBuildings.find((x) => x.building_id === id);
+function toInput(examples: DatasetBuilding[], id: string): BuildingInput {
+  const b = examples.find((x) => x.building_id === id);
   if (!b) return EMPTY;
   const { reference_heating_load_kw: _ref, expected_verdict: _verdict, ...input } = b;
   return input;
 }
 
 export default function App() {
+  // Example homes and calibration are optional: without them the app simply starts empty.
+  const [examples, setExamples] = useState<DatasetBuilding[] | null>(null);
   const [screen, setScreen] = useState<Screen>("intro");
   const [presetId, setPresetId] = useState<string | null>(null);
   const [input, setInput] = useState<BuildingInput>(EMPTY);
@@ -46,6 +50,10 @@ export default function App() {
   const [drawer, setDrawer] = useState(false);
   // Bumped whenever the home changes, so steps remount and drop AI answers for the previous home.
   const [generation, setGeneration] = useState(0);
+
+  useEffect(() => {
+    loadExamples().then(setExamples);
+  }, []);
 
   const base = useMemo(() => assess(input), [input]);
   const options = useMemo(() => scenarioOptions(input, base), [input, base]);
@@ -66,7 +74,7 @@ export default function App() {
   const closeDrawer = useCallback(() => setDrawer(false), []);
 
   function loadHome(id: string | null) {
-    const next = id ? toInput(id) : EMPTY;
+    const next = id === DEMO_ID ? DEMO_HOME : id && examples ? toInput(examples, id) : EMPTY;
     setPresetId(id);
     setInput(next);
     setSources(id ? sourcesOf(next, "example") : {});
@@ -76,6 +84,14 @@ export default function App() {
     setGeneration((g) => g + 1);
   }
 
+  const title = activeIds.length
+    ? "What-if result"
+    : presetId === DEMO_ID
+      ? "Demo home (made up)"
+      : presetId
+        ? `Example home ${presetId}`
+        : "Your result";
+
   const stepProps = { input, sources, assumed: base.assumedInputs, edit, go };
   let page;
   switch (screen) {
@@ -84,7 +100,7 @@ export default function App() {
         <Intro
           onStart={() => go("bill")}
           onExample={() => {
-            loadHome(DEMO_HOME);
+            loadHome(DEMO_ID);
             go("report");
           }}
         />
@@ -102,7 +118,7 @@ export default function App() {
     case "report":
       page = (
         <Report
-          title={presetId ? `Example home ${presetId}` : "Your result"}
+          title={title}
           base={base}
           shown={shown}
           input={input}
@@ -119,18 +135,22 @@ export default function App() {
       );
       break;
     case "calibration":
-      page = (
+      page = examples ? (
         <section className="card">
           <h2>Calibration against reference values</h2>
           <p className="small muted">
             The example homes come with a reference heat load and verdict.
           </p>
           <div className="scroll-x">
-            <Calibration />
+            <Calibration buildings={examples} />
           </div>
           <button type="button" className="btn ghost" onClick={() => go("report")}>
             ← Back to the result
           </button>
+        </section>
+      ) : (
+        <section className="card">
+          <p className="muted flush">The calibration view isn't available here.</p>
         </section>
       );
   }
@@ -144,24 +164,26 @@ export default function App() {
           </span>
           Heat Pump Ready?
         </button>
-        <div className="examples" role="group" aria-label="Example homes">
-          <span className="small muted">Try an example:</span>
-          {allBuildings.map((b) => (
-            <button
-              key={b.building_id}
-              type="button"
-              className="chip"
-              aria-pressed={presetId === b.building_id}
-              title={`${b.construction_year}, ${b.floor_area_m2} m², ${b.heat_distribution} (${b.expected_verdict ? "dev" : "eval"})`}
-              onClick={() => {
-                loadHome(b.building_id);
-                if (screen === "intro" || screen === "calibration") go("report");
-              }}
-            >
-              {b.building_id}
-            </button>
-          ))}
-        </div>
+        {examples && (
+          <div className="examples" role="group" aria-label="Example homes">
+            <span className="small muted">Try an example:</span>
+            {examples.map((b) => (
+              <button
+                key={b.building_id}
+                type="button"
+                className="chip"
+                aria-pressed={presetId === b.building_id}
+                title={`${b.construction_year}, ${b.floor_area_m2} m², ${b.heat_distribution} (${b.expected_verdict ? "dev" : "eval"})`}
+                onClick={() => {
+                  loadHome(b.building_id);
+                  if (screen === "intro" || screen === "calibration") go("report");
+                }}
+              >
+                {b.building_id}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       <main>{page}</main>
@@ -182,9 +204,11 @@ export default function App() {
         >
           Start over
         </button>
-        <button type="button" className="link" onClick={() => go("calibration")}>
-          Calibration view
-        </button>
+        {examples && (
+          <button type="button" className="link" onClick={() => go("calibration")}>
+            Calibration view
+          </button>
+        )}
       </footer>
 
       <AnswersDrawer

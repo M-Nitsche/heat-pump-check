@@ -2,6 +2,7 @@ import { AnalyzeRequest, BillResult, OutdoorResult, RadiatorResult } from "../..
 import { MAX_DATA_CHARS } from "../../src/shared/limits";
 import { structured, type AiEnv } from "../../src/server/ai";
 import { isSameOrigin, json, readJson } from "../../src/server/http";
+import { takeAiCall, type LimitEnv } from "../../src/server/limits";
 
 // POST /api/analyze — reads one bill, radiator photo or outdoor photo into structured JSON.
 // The rules engine (src/engine) turns that into numbers; the model never computes the verdict.
@@ -39,7 +40,7 @@ List concrete candidate spots and installation risks you can see. Anything you c
   },
 } as const;
 
-export const onRequestPost: PagesFunction<AiEnv> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<AiEnv & LimitEnv> = async ({ request, env }) => {
   if (!isSameOrigin(request)) return json({ error: "origin not allowed" }, 403);
   const body = await readJson(request, MAX_BODY_BYTES);
   if (body instanceof Response) return body;
@@ -48,6 +49,9 @@ export const onRequestPost: PagesFunction<AiEnv> = async ({ request, env }) => {
     return json({ error: "expected {task: bill|radiator|outdoor, mediaType, data}; PDFs only for bills" }, 400);
   }
   const { task, mediaType, data } = parsed.data;
+  // The app is public: every call counts against a daily cap before it costs money.
+  const limited = await takeAiCall(env, request.headers.get("CF-Connecting-IP") ?? "local");
+  if (limited) return json({ error: limited }, 429);
   const t = TASKS[task];
   const out = await structured(env, { name: task, schema: t.schema, prompt: t.prompt, effort: t.effort, file: { mediaType, data } });
   if (!out.ok) return json({ error: out.error }, out.status);
