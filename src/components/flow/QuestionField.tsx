@@ -78,11 +78,7 @@ function NumberField({ q, input, progress, id, answer, onAnswer }: Props & { q: 
             {q.unit !== "year" && <span className="small muted">{q.unit}</span>}
           </span>
         )}
-        {!q.presets && (
-          <button type="button" className="chip" aria-pressed={unknown} onClick={() => answer(DONT_KNOW)}>
-            Don't know
-          </button>
-        )}
+        {!q.presets && <Seg label={`${q.label}: don't know`} value={unknown ? DONT_KNOW : undefined} options={[[DONT_KNOW, "Don't know"]]} onChange={answer} />}
       </div>
       {out && (
         <div className="small error">

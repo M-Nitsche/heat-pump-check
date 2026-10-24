@@ -5,6 +5,7 @@ import type { Sources } from "../../lib/sources";
 import { applies, displayValue, nextStep, progressOf, type Progress } from "../../questions/flow";
 import { QUESTIONS, SECTIONS, type Question } from "../../questions/tree";
 import { SourceBadge } from "../SourceBadge";
+import { Icon } from "../ui";
 import { ChatUpload, type UploadHandlers } from "./ChatUpload";
 
 const STATE_LABEL: Record<AgentState, string> = {
@@ -29,7 +30,7 @@ function LiveAnswers(props: { a: Assessment; input: BuildingInput; sources: Sour
   const current = props.talking && step.kind === "ask" ? step.question.id : null;
   const { answered, total } = progressOf(input, progress);
   return (
-    <section className="card live">
+    <aside className="live" aria-label="Your answers so far">
       <div className={`live-result ${a.verdict}`}>
         <div className="light mini" aria-hidden>
           {(["red", "yellow", "green"] as Verdict[]).map((c) => (
@@ -37,7 +38,7 @@ function LiveAnswers(props: { a: Assessment; input: BuildingInput; sources: Sour
           ))}
         </div>
         <div>
-          <div className="kicker plain">Live result</div>
+          <div className="small muted">Live result</div>
           <b>{VERDICT_LABEL[a.verdict]}</b>
           <div className="small muted">
             {a.confidence} confidence, {answered} of {total} answered
@@ -66,9 +67,10 @@ function LiveAnswers(props: { a: Assessment; input: BuildingInput; sources: Sour
         );
       })}
       <button type="button" className="btn ghost" onClick={onReport}>
-        See the full result →
+        See the full result
+        <Icon name="arrow" />
       </button>
-    </section>
+    </aside>
   );
 }
 
@@ -97,12 +99,9 @@ export function TalkScreen(props: {
 
   return (
     <div className="talk">
-      <section className={`card chat${connected ? " on" : ""}`}>
+      <section className={`chat${connected ? " on" : ""}`}>
         <div className="chat-head">
-          <div>
-            <div className="kicker">Talk it through</div>
-            <h2>Tell us about your home</h2>
-          </div>
+          <h2>Talk it through</h2>
           {connected && (
             <span className={`agent-state s-${conv.agentState}`} aria-live="polite">
               <i aria-hidden /> {STATE_LABEL[conv.agentState]}
@@ -112,15 +111,16 @@ export function TalkScreen(props: {
 
         {!connected ? (
           <div className="chat-start">
-            <p className="muted">
-              Answer by voice or by typing, in any order. "I don't know" is always fine. The assistant only asks and explains: the result comes from the
-              same rules as the guided check.
+            <p className="lead">
+              Tell us about your home by voice or by typing, in any order. "I don't know" is always fine. The assistant only asks and explains: the
+              result comes from the same rules as the guided check.
             </p>
             <div className="row">
-              <button type="button" className="btn big" disabled={conv.status.state === "connecting"} onClick={() => conv.start(true)}>
-                {conv.status.state === "connecting" ? "Connecting…" : "🎙 Start talking"}
+              <button type="button" className="btn big accent" disabled={conv.status.state === "connecting"} onClick={() => conv.start(true)}>
+                <Icon name={conv.status.state === "connecting" ? "spinner" : "mic"} />
+                {conv.status.state === "connecting" ? "Connecting…" : "Start talking"}
               </button>
-              <button type="button" className="btn ghost" disabled={conv.status.state === "connecting"} onClick={() => conv.start(false)}>
+              <button type="button" className="btn big ghost" disabled={conv.status.state === "connecting"} onClick={() => conv.start(false)}>
                 Type instead
               </button>
             </div>
@@ -135,7 +135,8 @@ export function TalkScreen(props: {
                   <ChatUpload key={m.id} task={m.upload} {...props.uploads} notify={conv.notify} />
                 ) : "note" in m ? (
                   <p key={m.id} className="msg app">
-                    {m.note}
+                    <Icon name="info" />
+                    <span>{m.note}</span>
                   </p>
                 ) : (
                   <p key={m.id} className={`msg ${m.from}${m.final ? "" : " live"}`}>
@@ -146,15 +147,15 @@ export function TalkScreen(props: {
               <div ref={end} />
             </div>
             <form className="composer" onSubmit={send}>
-              <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} title={conv.micOn ? "Mute your microphone" : "Turn on your microphone"}>
-                {conv.micOn ? "🎙" : "🔇"}
+              <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} aria-label={conv.micOn ? "Mute your microphone" : "Turn on your microphone"}>
+                <Icon name={conv.micOn ? "mic" : "micOff"} />
               </button>
               <input value={text} onChange={(e) => setText(e.target.value)} placeholder={conv.micOn ? "Talk, or type here…" : "Type your answer…"} aria-label="Your message" />
               <button type="submit" className="btn" disabled={!text.trim()}>
                 Send
               </button>
             </form>
-            <div className="row small">
+            <div className="chat-foot small">
               <button type="button" className="link" onClick={conv.toggleMute}>
                 {conv.muted ? "Turn the assistant's voice on" : "Mute the assistant's voice"}
               </button>
@@ -181,8 +182,8 @@ export function ConversationDock({ conv, onOpen }: { conv: Conversation; onOpen:
       <button type="button" className="link" onClick={onOpen}>
         Back to the chat
       </button>
-      <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} title="Microphone">
-        {conv.micOn ? "🎙" : "🔇"}
+      <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} aria-label={conv.micOn ? "Mute your microphone" : "Turn on your microphone"}>
+        <Icon name={conv.micOn ? "mic" : "micOff"} />
       </button>
     </div>
   );

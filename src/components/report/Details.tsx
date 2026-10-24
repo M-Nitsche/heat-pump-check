@@ -1,18 +1,23 @@
 import type { Assessment, BuildingInput, Check } from "../../engine/types";
 import type { Sources } from "../../lib/sources";
 import { SourceBadge } from "../SourceBadge";
-import { kw, STATUS_ICON } from "../ui";
+import { Icon, kw, STATUS_ICON } from "../ui";
 
 export function CheckRow({ c }: { c: Check }) {
   return (
     <div className="check">
-      <span className={`ic s-${c.status}`} aria-label={c.status}>
-        {STATUS_ICON[c.status]}
+      <span className={`ic s-${c.status}`} role="img" aria-label={c.status}>
+        <Icon name={STATUS_ICON[c.status]} />
       </span>
       <div>
         <b>{c.title}</b>
         {c.detail && <p>{c.detail}</p>}
-        {c.action && <p className="act">→ {c.action}</p>}
+        {c.action && (
+          <p className="act">
+            <Icon name="arrow" />
+            {c.action}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -164,7 +169,7 @@ export function Details({ a, input, sources, stepsOpen, onStepsToggle, onEdit }:
         <div className="body">
           <AnswersTable input={input} sources={sources} a={a} />
           <button type="button" className="btn ghost" onClick={onEdit}>
-            Edit answers →
+            Edit answers
           </button>
         </div>
       </details>
