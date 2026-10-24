@@ -51,7 +51,9 @@ try {
     status = spawnSync("docker", ["build", "--platform", "linux/amd64", "-t", "heatpump-voice-agent:local", stage], { stdio: "inherit" }).status ?? 1;
   } else {
     writeFileSync(secrets, `OPENAI_API_KEY=${vars.OPENAI_API_KEY}\n`, { mode: 0o600 });
-    const commit = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    // The dashboard shows this; "-dirty" says the deployed code had uncommitted changes on top.
+    const git = (...a) => spawnSync("git", a, { cwd: repo, encoding: "utf8" }).stdout.trim();
+    const commit = git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain", "--", "voice-agent", ...SHARED) ? "-dirty" : "");
     const env = { ...process.env, LIVEKIT_URL: vars.LIVEKIT_URL, LIVEKIT_API_KEY: vars.LIVEKIT_API_KEY, LIVEKIT_API_SECRET: vars.LIVEKIT_API_SECRET };
     const args = ["agent", "deploy", "--yes", "--secrets-file", secrets, "--no-default-attributes", "--attribute", `commit=${commit}`, stage];
     status = spawnSync("lk", args, { stdio: "inherit", env }).status ?? 1;
