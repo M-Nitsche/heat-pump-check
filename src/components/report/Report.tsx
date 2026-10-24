@@ -1,0 +1,73 @@
+import { useState } from "react";
+import type { Assessment, BuildingInput, WhatIfResult } from "../../engine/types";
+import type { Scenario } from "../../engine/whatIf";
+import type { Sources } from "../../lib/sources";
+import type { Outdoor } from "../flow/StepPhotos";
+import { Card } from "../ui";
+import { CostBars, FlowScale, LoadStrip } from "./Charts";
+import { Details } from "./Details";
+import { HouseDiagram } from "./HouseDiagram";
+import { Hero, Kpis, NextStep } from "./Summary";
+import { WhatIfSwitches } from "./WhatIfSwitches";
+
+interface Props {
+  title: string;
+  /** The real result, and the one currently shown (differs while what-if switches are on). */
+  base: Assessment;
+  shown: Assessment;
+  input: BuildingInput;
+  shownInput: BuildingInput;
+  sources: Sources;
+  options: Scenario[];
+  active: string[];
+  onToggle: (id: string) => void;
+  onResetWhatIf: () => void;
+  outcomes: WhatIfResult;
+  outdoor: Outdoor | null;
+  onEdit: () => void;
+}
+
+export function Report(p: Props) {
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const a = p.shown;
+  const activeTitles = p.options.filter((o) => p.active.includes(o.id)).map((o) => o.title);
+  return (
+    <>
+      {!!activeTitles.length && (
+        <div className="whatif-banner" role="status">
+          <span>What-if: {activeTitles.join(" + ")}</span>
+          <button type="button" className="link" onClick={p.onResetWhatIf}>
+            Back to the real result
+          </button>
+        </div>
+      )}
+      <Hero a={a} sources={p.sources} input={p.input} title={p.title} />
+      <Kpis a={a} />
+      <NextStep
+        a={a}
+        onMore={() => {
+          setStepsOpen(true);
+          requestAnimationFrame(() => document.getElementById("next-steps")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        }}
+      />
+
+      <div className="section-title">Why we think so</div>
+      <WhatIfSwitches options={p.options} active={p.active} onToggle={p.onToggle} outcomes={p.outcomes} base={p.base} />
+      <Card title="Your home at a glance" aside="Tap a part for details">
+        <HouseDiagram a={a} input={p.shownInput} outdoor={p.outdoor} />
+      </Card>
+      <Card title="How big does the heat pump need to be?">
+        <LoadStrip a={a} />
+      </Card>
+      <Card title="Running costs per year">
+        <CostBars a={a} carrier={p.input.energy_carrier} />
+      </Card>
+      <Card title="Water temperature your radiators need">
+        <FlowScale a={a} measured={p.shownInput.flow_temperature_c != null} />
+      </Card>
+
+      <div className="section-title">Details</div>
+      <Details a={a} input={p.input} sources={p.sources} stepsOpen={stepsOpen} onStepsToggle={setStepsOpen} onEdit={p.onEdit} />
+    </>
+  );
+}

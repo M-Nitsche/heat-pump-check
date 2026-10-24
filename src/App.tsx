@@ -1,12 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
-import { AiHelpers } from "./components/AiHelpers";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnswersDrawer } from "./components/AnswersDrawer";
 import { Calibration } from "./components/Calibration";
-import { InputForm } from "./components/InputForm";
-import { ResultCard } from "./components/ResultCard";
+import { StepBill } from "./components/flow/StepBill";
+import { StepFacts } from "./components/flow/StepFacts";
+import { StepPhotos, type Outdoor } from "./components/flow/StepPhotos";
+import { Intro, type Screen } from "./components/flow/Wizard";
+import { Report } from "./components/report/Report";
 import type { DatasetBuilding } from "./data";
+import { DEMO_HOME } from "./demoHome";
 import { assess } from "./engine/assess";
 import type { BuildingInput } from "./engine/types";
+import { applyScenarios, scenarioOptions, whatIf } from "./engine/whatIf";
 import { loadExamples } from "./examples";
+import { sourcesOf, withSource, type FieldSource, type Sources } from "./lib/sources";
+import type { BillResult } from "./lib/uploads";
 
 const EMPTY: BuildingInput = {
   construction_year: null,
@@ -20,6 +27,7 @@ const EMPTY: BuildingInput = {
   persons_in_household: null,
   hot_water_via_heating: null,
 };
+const DEMO_ID = "demo";
 
 // Strip the dataset's reference answers so the engine only sees homeowner inputs.
 function toInput(examples: DatasetBuilding[], id: string): BuildingInput {
@@ -32,61 +40,185 @@ function toInput(examples: DatasetBuilding[], id: string): BuildingInput {
 export default function App() {
   // Example homes and calibration are optional: without them the app simply starts empty.
   const [examples, setExamples] = useState<DatasetBuilding[] | null>(null);
-  const [presetId, setPresetId] = useState("new");
+  const [screen, setScreen] = useState<Screen>("intro");
+  const [presetId, setPresetId] = useState<string | null>(null);
   const [input, setInput] = useState<BuildingInput>(EMPTY);
-  const assessment = useMemo(() => assess(input), [input]);
+  const [sources, setSources] = useState<Sources>({});
+  const [active, setActive] = useState<string[]>([]);
+  const [bill, setBill] = useState<BillResult | null>(null);
+  const [outdoor, setOutdoor] = useState<Outdoor | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  // Bumped whenever the home changes, so steps remount and drop AI answers for the previous home.
+  const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
     loadExamples().then(setExamples);
   }, []);
 
+  const base = useMemo(() => assess(input), [input]);
+  const options = useMemo(() => scenarioOptions(input, base), [input, base]);
+  const outcomes = useMemo(() => whatIf(input, base), [input, base]);
+  // Switches that no longer apply after an edit are ignored, not lost.
+  const activeIds = useMemo(() => active.filter((id) => options.some((o) => o.id === id)), [active, options]);
+  const shownInput = useMemo(() => applyScenarios(input, options, activeIds), [input, options, activeIds]);
+  const shown = useMemo(() => (activeIds.length ? assess(shownInput) : base), [shownInput, base, activeIds]);
+
+  const go = useCallback((s: Screen) => {
+    setScreen(s);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+  const edit = useCallback((patch: Partial<BuildingInput>, source: FieldSource) => {
+    setInput((cur) => ({ ...cur, ...patch }));
+    setSources((s) => withSource(s, patch as BuildingInput, Object.keys(patch) as (keyof BuildingInput)[], source));
+  }, []);
+  const closeDrawer = useCallback(() => setDrawer(false), []);
+
+  function loadHome(id: string | null) {
+    const next = id === DEMO_ID ? DEMO_HOME : id && examples ? toInput(examples, id) : EMPTY;
+    setPresetId(id);
+    setInput(next);
+    setSources(id ? sourcesOf(next, "example") : {});
+    setActive([]);
+    setBill(null);
+    setOutdoor(null);
+    setGeneration((g) => g + 1);
+  }
+
+  const title = activeIds.length
+    ? "What-if result"
+    : presetId === DEMO_ID
+      ? "Demo home (made up)"
+      : presetId
+        ? `Example home ${presetId}`
+        : "Your result";
+
+  const stepProps = { input, sources, assumed: base.assumedInputs, edit, go };
+  let page;
+  switch (screen) {
+    case "intro":
+      page = (
+        <Intro
+          onStart={() => go("bill")}
+          onExample={() => {
+            loadHome(DEMO_ID);
+            go("report");
+          }}
+        />
+      );
+      break;
+    case "bill":
+      page = <StepBill key={generation} {...stepProps} bill={bill} onBill={setBill} />;
+      break;
+    case "photos":
+      page = <StepPhotos key={generation} {...stepProps} outdoor={outdoor} onOutdoor={setOutdoor} />;
+      break;
+    case "facts":
+      page = <StepFacts key={generation} {...stepProps} openDetails={() => setDrawer(true)} />;
+      break;
+    case "report":
+      page = (
+        <Report
+          title={title}
+          base={base}
+          shown={shown}
+          input={input}
+          shownInput={shownInput}
+          sources={sources}
+          options={options}
+          active={activeIds}
+          onToggle={(id) => setActive((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
+          onResetWhatIf={() => setActive([])}
+          outcomes={outcomes}
+          outdoor={outdoor}
+          onEdit={() => setDrawer(true)}
+        />
+      );
+      break;
+    case "calibration":
+      page = examples ? (
+        <section className="card">
+          <h2>Calibration against reference values</h2>
+          <p className="small muted">
+            The example homes come with a reference heat load and verdict.
+          </p>
+          <div className="scroll-x">
+            <Calibration buildings={examples} />
+          </div>
+          <button type="button" className="btn ghost" onClick={() => go("report")}>
+            ← Back to the result
+          </button>
+        </section>
+      ) : (
+        <section className="card">
+          <p className="muted flush">The calibration view isn't available here.</p>
+        </section>
+      );
+  }
+
   return (
     <div className="app">
-      <header>
-        <h1>Heat Pump Ready?</h1>
-        <p className="muted">An honest first answer in under three minutes, from what you already know about your home.</p>
+      <header className="top">
+        <button type="button" className="brand" onClick={() => go("intro")}>
+          <span className="logo" aria-hidden>
+            ♨
+          </span>
+          Heat Pump Ready?
+        </button>
+        {examples && (
+          <div className="examples" role="group" aria-label="Example homes">
+            <span className="small muted">Try an example:</span>
+            {examples.map((b) => (
+              <button
+                key={b.building_id}
+                type="button"
+                className="chip"
+                aria-pressed={presetId === b.building_id}
+                title={`${b.construction_year}, ${b.floor_area_m2} m², ${b.heat_distribution} (${b.expected_verdict ? "dev" : "eval"})`}
+                onClick={() => {
+                  loadHome(b.building_id);
+                  if (screen === "intro" || screen === "calibration") go("report");
+                }}
+              >
+                {b.building_id}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
-      {examples && (
-      <div className="toolbar">
-        <label>
-          Example home
-          <select
-            value={presetId}
-            onChange={(e) => {
-              setPresetId(e.target.value);
-              setInput(toInput(examples, e.target.value));
-            }}
-          >
-            {examples.map((b) => (
-              <option key={b.building_id} value={b.building_id}>
-                {b.building_id}: {b.construction_year}, {b.floor_area_m2} m², {b.heat_distribution} ({b.expected_verdict ? "dev" : "eval"})
-              </option>
-            ))}
-            <option value="new">Start empty</option>
-          </select>
-        </label>
-      </div>
-      )}
+      <main>{page}</main>
 
-      <main>
-        <section className="panel">
-          <h2>Your home</h2>
-          {/* Remount per example home so results from the previous home don't linger. */}
-          <AiHelpers key={presetId} value={input} onChange={setInput} />
-          <InputForm value={input} onChange={setInput} />
-        </section>
-        <section className="panel">
-          <ResultCard a={assessment} />
-        </section>
-      </main>
+      <footer className="small muted">
+        {screen === "report" && (
+          <button type="button" className="link" onClick={() => setDrawer(true)}>
+            Edit answers
+          </button>
+        )}
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            loadHome(null);
+            go("intro");
+          }}
+        >
+          Start over
+        </button>
+        {examples && (
+          <button type="button" className="link" onClick={() => go("calibration")}>
+            Calibration view
+          </button>
+        )}
+      </footer>
 
-      {examples && (
-        <section className="panel">
-          <h2>Calibration against reference values</h2>
-          <Calibration buildings={examples} />
-        </section>
-      )}
+      <AnswersDrawer
+        open={drawer}
+        onClose={closeDrawer}
+        value={input}
+        sources={sources}
+        assumed={base.assumedInputs}
+        onChange={(next, key) => edit({ [key]: next[key] }, "you")}
+      />
     </div>
   );
 }

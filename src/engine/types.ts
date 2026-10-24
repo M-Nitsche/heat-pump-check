@@ -48,6 +48,8 @@ export interface Check {
   detail: string;
   /** Something a technician has to verify on site. */
   technician?: boolean;
+  /** What the homeowner can do now to resolve or narrow this down. */
+  action?: string;
 }
 
 export interface Assumption {
@@ -105,6 +107,35 @@ export interface CostResult {
 
 export type Verdict = "green" | "yellow" | "red";
 
+/** A value the engine filled in for an empty field: a default ("assumed") or derived from other inputs ("estimated"). */
+export interface AssumedInput {
+  value: string;
+  kind: "assumed" | "estimated";
+}
+export type AssumedInputs = Partial<Record<keyof BuildingInput, AssumedInput>>;
+
+export interface WhatIf {
+  id: string;
+  /** "check": something to confirm that may already be true. "upgrade": work that changes the house. */
+  kind: "check" | "upgrade";
+  title: string;
+  verdict: Verdict;
+  confidence: Assessment["confidence"];
+  heatPumpEur: number | null;
+  /** Change in yearly heat-pump running costs vs. the current result; null when either side has no costs. */
+  heatPumpDeltaEur: number | null;
+  /** For the combined scenario: titles of the scenarios it applies. */
+  includes?: string[];
+}
+
+export interface WhatIfResult {
+  scenarios: WhatIf[];
+  /** All applicable scenarios at once, when there is more than one. */
+  combined: WhatIf | null;
+  /** Check titles that keep the result from green even with every scenario applied. */
+  remaining: string[];
+}
+
 export interface Assessment {
   verdict: Verdict;
   headline: string;
@@ -115,4 +146,7 @@ export interface Assessment {
   checks: Check[];
   assumptions: Assumption[];
   technicianChecklist: string[];
+  /** Homeowner actions from the checks, most important first. */
+  nextSteps: string[];
+  assumedInputs: AssumedInputs;
 }

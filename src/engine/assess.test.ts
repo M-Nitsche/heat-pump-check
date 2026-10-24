@@ -100,6 +100,37 @@ describe("review regressions", () => {
   });
 });
 
+describe("next steps and assumed inputs", () => {
+  for (const b of [...devBuildings, ...evalBuildings]) {
+    it(`${b.building_id}: every warning or obstacle tells the homeowner what to do`, () => {
+      for (const c of assess(b).checks.filter((c) => c.status === "warning" || c.status === "obstacle")) {
+        expect(c.action, c.id).toBeTruthy();
+      }
+    });
+  }
+  it("puts warnings before unknowns", () => {
+    const a = assess({ ...base, pipe_system: "single-pipe", persons_in_household: null });
+    const pipes = a.nextSteps.indexOf(a.checks.find((c) => c.id === "pipes")!.action!);
+    const missing = a.nextSteps.indexOf(a.checks.find((c) => c.id === "missing")!.action!);
+    expect(pipes).toBeGreaterThanOrEqual(0);
+    expect(pipes).toBeLessThan(missing);
+  });
+  it("suggests the 55 °C test only when the flow temperature isn't known", () => {
+    const flowAction = (b: BuildingInput) => assess(b).checks.find((c) => c.id === "flow")?.action ?? "";
+    expect(flowAction({ ...base, pipe_system: "single-pipe" })).toContain("55 °C test");
+    expect(flowAction({ ...base, flow_temperature_c: 58 })).not.toContain("55 °C test");
+  });
+  it("marks defaults the engine filled in as assumed", () => {
+    const a = assess({ ...base, persons_in_household: null, hot_water_via_heating: null });
+    expect(a.assumedInputs.persons_in_household).toEqual({ value: "2", kind: "assumed" });
+    expect(a.assumedInputs.hot_water_via_heating?.kind).toBe("assumed");
+    expect(a.assumedInputs.flow_temperature_c?.kind).toBe("estimated");
+  });
+  it("doesn't mark entered values as assumed", () => {
+    expect(assess({ ...base, flow_temperature_c: 50 }).assumedInputs).toEqual({});
+  });
+});
+
 describe("re-review regressions", () => {
   it("unknown heating type can't be green", () => {
     const a = assess({ ...base, construction_year: 2010, annual_consumption_kwh: 12000, heat_distribution: null });

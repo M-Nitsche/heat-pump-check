@@ -13,6 +13,9 @@ export const PRICE_EUR_PER_KWH = { gas: 0.11, oil: 0.17 } as const; // challenge
 /** challenge: fixed JAZ per flow-temperature class. Above 60 °C there is no sourced value. */
 export const JAZ = { underfloor: 4.0, le55: 3.5, "55to60": 2.8 } as const;
 
+/** challenge: heat pumps run efficiently up to about this flow temperature (°C). */
+export const EFFICIENT_FLOW_C = 55;
+
 /** challenge: radiators deliver roughly half their rated (75 °C) output at 55 °C. */
 export const RADIATOR_OUTPUT_FACTOR_55C = 0.5;
 /** ours: and roughly 60 % at 60 °C. */
@@ -45,6 +48,8 @@ export const LARGE_LOAD_KW = 30;
 export const MIN_M2_PER_ROOM = 12;
 /** Share of hot water a solar thermal system covers. */
 export const SOLAR_THERMAL_HOT_WATER_SHARE = 0.5;
+/** ours: yearly cost changes below this (€) are not worth showing in what-if scenarios. */
+export const MIN_COST_DELTA_EUR = 10;
 /** Household size assumed when unknown. */
 export const DEFAULT_PERSONS = 2;
 
