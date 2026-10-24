@@ -6,9 +6,8 @@ import { AnswersDrawer } from "./components/AnswersDrawer";
 import { ConversationDock, TalkScreen } from "./components/chat/TalkScreen";
 import { Calibration } from "./components/Calibration";
 import { StepAddress } from "./components/flow/StepAddress";
-import { StepBill } from "./components/flow/StepBill";
-import { StepFacts } from "./components/flow/StepFacts";
-import { StepPhotos, type Outdoor } from "./components/flow/StepPhotos";
+import { Questions } from "./components/flow/Questions";
+import type { Outdoor } from "./components/flow/Uploads";
 import { Intro, type Screen } from "./components/flow/Wizard";
 import { Report } from "./components/report/Report";
 import { Icon } from "./components/ui";
@@ -153,14 +152,24 @@ export default function App() {
     case "address":
       page = <StepAddress {...stepProps} address={address} onAddress={setAddress} />;
       break;
-    case "bill":
-      page = <StepBill key={generation} {...stepProps} bill={bill} onBill={setBill} />;
-      break;
-    case "photos":
-      page = <StepPhotos key={generation} {...stepProps} outdoor={outdoor} onOutdoor={setOutdoor} />;
-      break;
-    case "facts":
-      page = <StepFacts key={generation} {...stepProps} progress={progress} onProgress={setProgress} openDetails={() => setDrawer(true)} />;
+    case "questions":
+      page = (
+        <Questions
+          key={generation}
+          input={input}
+          sources={sources}
+          assumed={base.assumedInputs}
+          progress={progress}
+          setProgress={setProgress}
+          edit={edit}
+          onBack={() => go("address")}
+          onDone={() => go("report")}
+          bill={bill}
+          onBill={setBill}
+          outdoor={outdoor}
+          onOutdoor={setOutdoor}
+        />
+      );
       break;
     case "talk":
       page = (

@@ -11,6 +11,7 @@ import {
   INSULATION_HINT_W_PER_M2,
   LARGE_LOAD_KW,
   MIN_M2_PER_ROOM,
+  MODERN_BUILD_YEAR,
   MODERN_U_VALUE,
   PRICE_HP_ELECTRICITY_EUR_PER_KWH,
   RADIATOR_OUTPUT_FACTOR_55C,
@@ -69,6 +70,7 @@ const ALWAYS_TECHNICIAN = [
   "Exact room-by-room heat load (DIN EN 12831)",
   "Electrical capacity of the house connection and meter cabinet",
   "Where the outdoor unit can go (distance, noise to neighbours, foundation)",
+  "Space for the indoor unit and a buffer or hot-water tank",
 ];
 
 const kw = (v: number) => `${v.toFixed(1)} kW`;
@@ -399,6 +401,15 @@ function contextChecks(b: BuildingInput, s: Signals, ignored: string[]): Check[]
       detail: "Boilers usually last 20 to 25 years, so yours is due for replacement soon anyway: a good moment to compare a heat pump with a new boiler.",
     });
   }
+  if (b.energy_carrier === "district") {
+    checks.push({
+      id: "district",
+      status: "info",
+      title: "District heating: you may have to stay connected",
+      detail: "Some towns require homes to stay connected to the district-heating network. Your supply contract or the town hall can tell you.",
+      technician: true,
+    });
+  }
   if (b.energy_carrier === "district" || b.energy_carrier === "electric") {
     checks.push({
       id: "carrier",
@@ -412,6 +423,8 @@ function contextChecks(b: BuildingInput, s: Signals, ignored: string[]): Check[]
   if (b.annual_consumption_kwh && !b.energy_carrier) missing.push("energy carrier (we assumed gas or oil)");
   if (!b.floor_area_m2) missing.push("heated floor area");
   if (!b.construction_year) missing.push("construction year");
+  const renovationMatters = b.construction_year == null || b.construction_year < MODERN_BUILD_YEAR;
+  if (b.renovation_status == null && renovationMatters && !s.goodEnvelopeFromUValues) missing.push("renovation status");
   if (!b.heat_distribution) missing.push("heating type (radiators / underfloor)");
   if (b.hot_water_via_heating == null) missing.push("whether hot water comes from the heating (assumed yes)");
   if (b.persons_in_household == null && b.hot_water_via_heating !== false) missing.push("persons in household");

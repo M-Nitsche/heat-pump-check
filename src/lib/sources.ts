@@ -2,12 +2,13 @@ import type { BuildingInput } from "../engine/types";
 
 // Where each input value came from, so the result can show what is known vs. read by AI vs. assumed.
 
-export type FieldSource = "example" | "you" | "bill" | "photo" | "chat";
+export type FieldSource = "example" | "you" | "range" | "bill" | "photo" | "chat";
 export type Sources = Partial<Record<keyof BuildingInput, FieldSource>>;
 
 export const SOURCE_LABEL: Record<FieldSource, string> = {
   example: "example data",
   you: "you",
+  range: "picked from a range",
   bill: "from bill",
   photo: "from photo",
   chat: "from chat",

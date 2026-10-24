@@ -198,3 +198,20 @@ describe("re-review regressions", () => {
     expect(a.checks.find((c) => c.id === "missing")?.detail).toContain("energy carrier");
   });
 });
+
+describe("question-flow additions", () => {
+  it("district heating adds a technician item but never a warning", () => {
+    const c = assess({ ...base, energy_carrier: "district" }).checks.find((c) => c.id === "district");
+    expect(c?.status).toBe("info");
+    expect(c?.technician).toBe(true);
+  });
+  it("lists renovation as missing only where it can change the age band", () => {
+    const missing = (b: BuildingInput) => assess(b).checks.find((c) => c.id === "missing")?.detail ?? "";
+    expect(missing({ ...base, construction_year: 1970, renovation_status: null })).toContain("renovation status");
+    expect(missing({ ...base, construction_year: 2010, renovation_status: null })).not.toContain("renovation status");
+    expect(missing({ ...base, construction_year: 1970, renovation_status: "partially" })).not.toContain("renovation status");
+  });
+  it("always asks the technician about indoor space", () => {
+    expect(assess(base).technicianChecklist.join(" ")).toContain("indoor unit");
+  });
+});

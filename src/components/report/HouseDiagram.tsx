@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Assessment, BuildingInput, Check, CheckStatus } from "../../engine/types";
-import type { Outdoor } from "../flow/StepPhotos";
+import type { Outdoor } from "../flow/Uploads";
 import { SEVERITY, STATUS_COLOR, STATUS_LABEL } from "../ui";
 import { CheckRow } from "./Details";
 

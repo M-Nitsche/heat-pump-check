@@ -4,7 +4,7 @@ import type { Scenario } from "../../engine/whatIf";
 import type { Place } from "../../lib/geocode";
 import type { Sources } from "../../lib/sources";
 import { AreaNote } from "../flow/StepAddress";
-import type { Outdoor } from "../flow/StepPhotos";
+import type { Outdoor } from "../flow/Uploads";
 import { Card } from "../ui";
 import { CostBars, FlowScale, LoadStrip } from "./Charts";
 import { Details } from "./Details";

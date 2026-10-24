@@ -4,7 +4,7 @@ import type { BuildingInput } from "../../engine/types";
 import type { FieldSource } from "../../lib/sources";
 import { radiatorPatch, useAnalyze, type OutdoorResult, type RadiatorResult } from "../../lib/uploads";
 import type { AnalyzeTask } from "../../shared/aiSchemas";
-import type { Outdoor } from "../flow/StepPhotos";
+import type { Outdoor } from "../flow/Uploads";
 import { PRIVACY_HINT } from "../flow/Wizard";
 import { DropButton, type IconName } from "../ui";
 

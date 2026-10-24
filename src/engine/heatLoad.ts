@@ -5,6 +5,7 @@ import {
   FULL_LOAD_HOURS,
   HOT_WATER_KWH_PER_PERSON,
   IMPLAUSIBLY_LOW_W_PER_M2,
+  MODERN_BUILD_YEAR,
   SOLAR_THERMAL_HOT_WATER_SHARE,
   USEFUL_HEAT_FACTOR,
   type AreaBandKey,
@@ -19,7 +20,7 @@ export function pickAreaBand(b: BuildingInput, s: Signals): { key: AreaBandKey; 
     return { key: "renovated_2002plus", reason: "the owner's U-values are close to modern standard" };
   }
   if (year == null) return null;
-  if (year >= 2002) return { key: "renovated_2002plus", reason: `built ${year}` };
+  if (year >= MODERN_BUILD_YEAR) return { key: "renovated_2002plus", reason: `built ${year}` };
   if (year >= 1979) return { key: "y1980s_1990s", reason: `built ${year}` };
   if (b.renovation_status === "partially") {
     return { key: "y1980s_1990s", reason: `built ${year}, partially renovated` };

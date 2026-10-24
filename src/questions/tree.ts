@@ -1,4 +1,4 @@
-import { KWH_PER_LITRE_OIL, KWH_PER_M3_GAS } from "../engine/constants";
+import { KWH_PER_LITRE_OIL, KWH_PER_M3_GAS, MODERN_BUILD_YEAR } from "../engine/constants";
 import type { BuildingInput } from "../engine/types";
 import type { AnalyzeTask } from "../shared/aiSchemas";
 
@@ -193,7 +193,7 @@ export const QUESTIONS: Question[] = [
     kind: "choice",
     ask: "Has the house been renovated: new windows, roof or wall insulation?",
     why: "Insulation lowers the heat demand. An old house that was never insulated likely needs some insulation first.",
-    when: (b) => b.construction_year == null || b.construction_year < 2002,
+    when: (b) => b.construction_year == null || b.construction_year < MODERN_BUILD_YEAR,
     choices: [
       { id: "none", label: "No", patch: { renovation_status: "unrenovated" } },
       { id: "some", label: "Some of it", patch: { renovation_status: "partially" } },
