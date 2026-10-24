@@ -4,13 +4,13 @@ import { eur, kw } from "../ui";
 
 const VERDICT_LABEL: Record<Verdict, string> = { green: "Likely suitable", yellow: "Check first", red: "Not ready as is" };
 const CONFIDENCE_LEVEL = { low: 1, medium: 2, high: 3 } as const;
-const SOURCE_SUMMARY: Record<FieldSource, string> = { bill: "from your bill", photo: "from photos", you: "from you", example: "example data" };
+const SOURCE_SUMMARY: Record<FieldSource, string> = { bill: "from your bill", photo: "from photos", you: "from you", chat: "from the chat", example: "example data" };
 
 /** "Based on 3 values from your bill · 5 from you · 1 estimated by us". */
 function basedOn(a: Assessment, sources: Sources, input: BuildingInput): string | null {
   const counts = new Map<string, number>();
   const add = (label: string) => counts.set(label, (counts.get(label) ?? 0) + 1);
-  for (const src of ["bill", "photo", "you", "example"] as FieldSource[]) {
+  for (const src of ["bill", "photo", "chat", "you", "example"] as FieldSource[]) {
     for (const [k, v] of Object.entries(sources)) if (v === src && isSet(input[k as keyof BuildingInput])) add(SOURCE_SUMMARY[src]);
   }
   for (const x of Object.values(a.assumedInputs)) add(`${x!.kind} by us`);

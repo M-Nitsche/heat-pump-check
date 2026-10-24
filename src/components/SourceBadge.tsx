@@ -6,6 +6,7 @@ const TITLE: Record<FieldSource, string> = {
   you: "Entered by you",
   bill: "Read from your energy bill by AI. Please check it",
   photo: "Read from your photo by AI. Please check it",
+  chat: "Said or typed in the conversation. Please check it",
 };
 
 /** Small tag next to a field: who provided the value, or what the engine assumed for it. */

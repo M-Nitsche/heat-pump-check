@@ -4,6 +4,9 @@
 /** challenge: share of gas/oil that ends up as heat in an old boiler. ours: 1.0 for district/electric. */
 export const USEFUL_HEAT_FACTOR = { gas: 0.88, oil: 0.88, district: 1, electric: 1 } as const;
 export const HOT_WATER_KWH_PER_PERSON = 1000; // challenge
+/** challenge: 1 L heating oil ≈ 10 kWh, 1 m³ gas ≈ 10 kWh. */
+export const KWH_PER_LITRE_OIL = 10;
+export const KWH_PER_M3_GAS = 10;
 export const FULL_LOAD_HOURS = 2000; // challenge
 export const INSULATION_HINT_W_PER_M2 = 75; // challenge
 
