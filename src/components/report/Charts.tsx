@@ -1,4 +1,4 @@
-import { CONSUMPTION_UNCERTAINTY, EFFICIENT_FLOW_C } from "../../engine/constants";
+import { CONSUMPTION_UNCERTAINTY, EFFICIENT_FLOW_C, JAZ, PRICE_HP_ELECTRICITY_EUR_PER_KWH } from "../../engine/constants";
 import type { Assessment, EnergyCarrier, FlowClass } from "../../engine/types";
 import { useWidth } from "../../lib/useWidth";
 import { eur } from "../ui";
@@ -147,15 +147,15 @@ export function CostBars({ a, carrier }: { a: Assessment; carrier: EnergyCarrier
           </text>
         </g>
       </svg>
-      <p className="chart-note">Same heat as today, incl. hot water. Fixed challenge prices: electricity 26 ct/kWh, {c.fuelPriceLabel ?? "no comparison price for this fuel"}.</p>
+      <p className="chart-note">Same heat as today, incl. hot water. Fixed challenge prices: electricity {Math.round(PRICE_HP_ELECTRICITY_EUR_PER_KWH * 100)} ct/kWh, {c.fuelPriceLabel ?? "no comparison price for this fuel"}.</p>
     </div>
   );
 }
 
 const ZONES: [number, number, string, string, string][] = [
-  [30, 40, "≈ 35 °C floor", "JAZ 4.0", "var(--green)"],
-  [40, EFFICIENT_FLOW_C, `≤ ${EFFICIENT_FLOW_C} °C`, "JAZ 3.5", "var(--green)"],
-  [EFFICIENT_FLOW_C, 60, "55–60", "JAZ 2.8", "var(--yellow)"],
+  [30, 40, "≈ 35 °C floor", `JAZ ${JAZ.underfloor.toFixed(1)}`, "var(--green)"],
+  [40, EFFICIENT_FLOW_C, `≤ ${EFFICIENT_FLOW_C} °C`, `JAZ ${JAZ.le55.toFixed(1)}`, "var(--green)"],
+  [EFFICIENT_FLOW_C, 60, `${EFFICIENT_FLOW_C}–60`, `JAZ ${JAZ["55to60"].toFixed(1)}`, "var(--yellow)"],
   [60, 70, "> 60 °C", "no value", "var(--red)"],
 ];
 const SPAN: Record<FlowClass, [number, number]> = { underfloor: [32, 38], le55: [45, 55], "55to60": [55, 60], gt60: [60, 68] };

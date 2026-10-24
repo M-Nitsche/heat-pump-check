@@ -1,3 +1,4 @@
+import { MIN_COST_DELTA_EUR } from "../../engine/constants";
 import type { Assessment, WhatIfResult } from "../../engine/types";
 import type { Scenario } from "../../engine/whatIf";
 import { eur, Pill } from "../ui";
@@ -38,7 +39,7 @@ export function WhatIfSwitches({ options, active, onToggle, outcomes, base }: Pr
                     ) : w.confidence !== base.confidence ? (
                       `confidence ${w.confidence}`
                     ) : null}
-                    {w.heatPumpDeltaEur != null && w.heatPumpDeltaEur <= -10 && ` −${eur(-w.heatPumpDeltaEur)}/yr`}
+                    {w.heatPumpDeltaEur != null && w.heatPumpDeltaEur <= -MIN_COST_DELTA_EUR && ` −${eur(-w.heatPumpDeltaEur)}/yr`}
                   </>
                 )}
               </div>

@@ -48,6 +48,8 @@ export const LARGE_LOAD_KW = 30;
 export const MIN_M2_PER_ROOM = 12;
 /** Share of hot water a solar thermal system covers. */
 export const SOLAR_THERMAL_HOT_WATER_SHARE = 0.5;
+/** ours: yearly cost changes below this (€) are not worth showing in what-if scenarios. */
+export const MIN_COST_DELTA_EUR = 10;
 /** Household size assumed when unknown. */
 export const DEFAULT_PERSONS = 2;
 

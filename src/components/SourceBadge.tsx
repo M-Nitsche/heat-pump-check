@@ -12,7 +12,7 @@ const TITLE: Record<FieldSource, string> = {
 export function SourceBadge({ source, assumed }: { source?: FieldSource; assumed?: AssumedInput }) {
   if (source) {
     return (
-      <span className={`badge badge-${source}`} title={TITLE[source]}>
+      <span className={`source-badge source-badge-${source}`} title={TITLE[source]}>
         {SOURCE_LABEL[source]}
       </span>
     );
@@ -20,7 +20,7 @@ export function SourceBadge({ source, assumed }: { source?: FieldSource; assumed
   if (assumed) {
     return (
       <span
-        className="badge badge-assumed"
+        className="source-badge source-badge-assumed"
         title={assumed.kind === "assumed" ? "Not entered: we calculate with this default" : "Not entered: our estimate from the other inputs"}
       >
         {assumed.kind}: {assumed.value}

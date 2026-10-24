@@ -1,5 +1,5 @@
 import { assess } from "./assess";
-import { EFFICIENT_FLOW_C } from "./constants";
+import { EFFICIENT_FLOW_C, MIN_COST_DELTA_EUR } from "./constants";
 import { radiatorInventory } from "./flow";
 import { extractSignals } from "./signals";
 import type { Assessment, BuildingInput, WhatIf, WhatIfResult } from "./types";
@@ -16,9 +16,6 @@ export interface Scenario {
   detail: string;
   apply: (b: BuildingInput) => BuildingInput;
 }
-
-/** Below this yearly difference a cost change isn't worth showing. */
-const MIN_COST_DELTA_EUR = 10;
 
 /** Hypothetical changes that make sense for this home, given its current result. */
 export function scenarioOptions(b: BuildingInput, a: Assessment): Scenario[] {
