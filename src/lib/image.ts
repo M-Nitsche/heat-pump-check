@@ -6,7 +6,11 @@ const MAX_IMAGE_BYTES = 30 * 1024 * 1024;
 
 export async function toUploadableImage(file: File): Promise<{ mediaType: string; data: string; previewUrl: string }> {
   if (file.size > MAX_IMAGE_BYTES) throw new Error("Photo is too large (max 30 MB).");
-  const bitmap = await createImageBitmap(file);
+  // Browsers outside Safari can't decode HEIC (iPhone photos copied to a computer), and the
+  // browser's own message ("The source image could not be decoded") helps nobody.
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error("We can't open this photo. If it's an iPhone photo (HEIC), take it with the camera button on your phone, or save it as JPG first.");
+  });
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);

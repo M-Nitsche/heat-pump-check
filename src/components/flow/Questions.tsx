@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { AssumedInputs, BuildingInput } from "../../engine/types";
 import type { FieldSource, Sources } from "../../lib/sources";
 import type { BillEvidence, RadiatorEvidence } from "../../lib/evidence";
@@ -217,8 +217,11 @@ export function Questions(props: QuestionsProps) {
   // Questions shown so far, for Back. `revisit` is set while looking at an earlier one again.
   const [history, setHistory] = useState<string[]>([]);
   const [revisit, setRevisit] = useState<string | null>(null);
+  // A photo question stays on screen until Continue: the first photo already counts as an
+  // answer, and moving on right away would hide the reading and the chance to add another type.
+  const [pinned, setPinned] = useState<string | null>(null);
 
-  const shownId = revisit ?? only;
+  const shownId = revisit ?? only ?? pinned;
   const step: Step = shownId ? { kind: "ask", question: questionById(shownId)! } : nextStep(b, progress, undefined, pass);
 
   // This pass's questions, for the progress bar and the section bar.
@@ -233,7 +236,13 @@ export function Questions(props: QuestionsProps) {
     state: x.id === current ? ("now" as const) : inPass.filter((q) => q.section === x.id).every(settled) ? ("done" as const) : ("next" as const),
   }));
 
+  const uploadShown = step.kind === "ask" && step.question.kind === "upload" ? step.question.id : null;
+  useEffect(() => {
+    if (uploadShown && !shownId) setPinned(uploadShown);
+  }, [uploadShown, shownId]);
+
   function leave(q: Question) {
+    setPinned(null);
     setHistory((h) => (h.includes(q.id) ? h : [...h, q.id]));
     setRevisit(null);
     window.scrollTo({ top: 0 });
