@@ -16,7 +16,7 @@ export function StepFacts(props: StepProps & { progress: Progress; onProgress: (
   };
   return (
     <StepFrame
-      step={2}
+      step="facts"
       title="A few facts about your home"
       intro={`"Don't know" is a fine answer. It lowers our confidence, never the result.`}
       go={props.go}

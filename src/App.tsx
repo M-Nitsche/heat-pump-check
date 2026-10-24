@@ -5,6 +5,7 @@ import { useConversation, useVoiceAvailable } from "./chat/useConversation";
 import { AnswersDrawer } from "./components/AnswersDrawer";
 import { ConversationDock, TalkScreen } from "./components/chat/TalkScreen";
 import { Calibration } from "./components/Calibration";
+import { StepAddress } from "./components/flow/StepAddress";
 import { StepBill } from "./components/flow/StepBill";
 import { StepFacts } from "./components/flow/StepFacts";
 import { StepPhotos, type Outdoor } from "./components/flow/StepPhotos";
@@ -19,6 +20,7 @@ import { applyScenarios, scenarioOptions, whatIf } from "./engine/whatIf";
 import { loadExamples } from "./examples";
 import { markDone, NO_PROGRESS, type Progress } from "./questions/flow";
 import type { AnalyzeTask } from "./shared/aiSchemas";
+import type { Place } from "./lib/geocode";
 import { sourcesOf, withSource, type FieldSource, type Sources } from "./lib/sources";
 import type { BillResult } from "./lib/uploads";
 
@@ -56,6 +58,8 @@ export default function App() {
   const [active, setActive] = useState<string[]>([]);
   const [bill, setBill] = useState<BillResult | null>(null);
   const [outdoor, setOutdoor] = useState<Outdoor | null>(null);
+  // Kept beside the input, not in it: the address only decides whether the home lies in the service area, not the verdict.
+  const [address, setAddress] = useState<Place | null>(null);
   const [drawer, setDrawer] = useState(false);
   // Bumped whenever the home changes, so steps remount and drop AI answers for the previous home.
   const [generation, setGeneration] = useState(0);
@@ -118,6 +122,7 @@ export default function App() {
     setActive([]);
     setBill(null);
     setOutdoor(null);
+    setAddress(null);
     setProgress(NO_PROGRESS);
     setGeneration((g) => g + 1);
   }
@@ -136,7 +141,7 @@ export default function App() {
     case "intro":
       page = (
         <Intro
-          onStart={() => go("bill")}
+          onStart={() => go("address")}
           onTalk={voiceAvailable ? () => go("talk") : undefined}
           onExample={() => {
             loadHome(DEMO_ID);
@@ -144,6 +149,9 @@ export default function App() {
           }}
         />
       );
+      break;
+    case "address":
+      page = <StepAddress {...stepProps} address={address} onAddress={setAddress} />;
       break;
     case "bill":
       page = <StepBill key={generation} {...stepProps} bill={bill} onBill={setBill} />;
@@ -182,6 +190,7 @@ export default function App() {
           onResetWhatIf={() => setActive([])}
           outcomes={outcomes}
           outdoor={outdoor}
+          address={address}
           onEdit={() => setDrawer(true)}
         />
       );

@@ -5,9 +5,9 @@ import type { AssumedInputs, BuildingInput } from "../../engine/types";
 import type { FieldSource, Sources } from "../../lib/sources";
 import { Icon } from "../ui";
 
-export type Screen = "intro" | "bill" | "photos" | "facts" | "talk" | "report" | "calibration";
-export const STEPS: Screen[] = ["bill", "photos", "facts"];
-const STEP_NAMES = ["Energy bill", "Photos", "Quick questions"];
+export type Screen = "intro" | "address" | "bill" | "photos" | "facts" | "talk" | "report" | "calibration";
+export const STEPS: Screen[] = ["address", "bill", "photos", "facts"];
+const STEP_NAMES = ["Address", "Energy bill", "Photos", "Quick questions"];
 
 export interface StepProps {
   input: BuildingInput;
@@ -17,10 +17,11 @@ export interface StepProps {
   go: (s: Screen) => void;
 }
 
-const TIME_LEFT = ["≈ 3 min left", "≈ 2 min left", "≈ 1 min left"];
+const TIME_LEFT = ["≈ 3 min left", "≈ 2½ min left", "≈ 2 min left", "≈ 1 min left"];
 
-export function StepFrame(props: { step: number; title: string; intro: ReactNode; go: (s: Screen) => void; children: ReactNode }) {
-  const { step, go } = props;
+export function StepFrame(props: { step: Screen; title: string; intro: ReactNode; go: (s: Screen) => void; children: ReactNode }) {
+  const { go } = props;
+  const step = STEPS.indexOf(props.step);
   const last = step === STEPS.length - 1;
   return (
     <>
@@ -64,6 +65,7 @@ export function StepFrame(props: { step: number; title: string; intro: ReactNode
 
 // The same order the guided check walks through, ending where the homeowner lands.
 const HOW: [string, string][] = [
+  ["Your address", "We check that we install where you live. We're starting around Munich and Hamburg."],
   ["Your energy bill", "We read your yearly consumption, the best clue to your home's real heat demand."],
   ["A few photos", "Radiators and pipes tell us which water temperature your home needs."],
   ["A few quick questions", `How it's heated, where an outdoor unit could go, when it was built and how big it is. "Don't know" is always a fine answer.`],
