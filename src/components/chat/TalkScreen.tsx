@@ -154,7 +154,7 @@ export function TalkScreen(props: {
                   <button
                     type="button"
                     className={`mic${conv.micOn ? " on" : ""}`}
-                    style={{ "--level": Math.min(1, conv.level * 4) } as CSSProperties}
+                    style={{ "--level": Math.min(1, conv.level * 8) } as CSSProperties}
                     aria-pressed={conv.micOn}
                     onClick={conv.toggleMic}
                     aria-label={conv.micOn ? "I'm done talking" : "Tap to talk"}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LocalAudioTrack, RemoteParticipant, Room } from "livekit-client";
+import type { RemoteParticipant, Room } from "livekit-client";
 import type { AnalyzeTask } from "../shared/aiSchemas";
+import { levelMeter } from "./levelMeter";
 import { TOOL_SPECS } from "./toolSpecs";
 
 // Connects the browser to the local LiveKit voice agent. The agent calls our tools over RPC
@@ -17,8 +18,8 @@ export type Message =
 export type Status = { state: "idle" } | { state: "connecting" } | { state: "connected" } | { state: "error"; message: string };
 
 const TRANSCRIPTION_TOPIC = "lk.transcription";
-/** Input volume (0–1) that counts as "the mic picks something up"; ours, above typical room noise after noise suppression. */
-const HEARD_LEVEL = 0.03;
+/** Input level (RMS) that counts as "the mic picks something up"; ours, above room noise after the browser's noise suppression. */
+const HEARD_LEVEL = 0.015;
 /** If the mic has picked up nothing this long while the agent listens, we say so. */
 const QUIET_MS = 8000;
 /** Keeps the mic open this long after "done", so the last word isn't cut off. */
@@ -47,7 +48,9 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const [agentState, setAgentState] = useState<AgentState>("idle");
   const [messages, setMessages] = useState<Message[]>([]);
-  const [micOn, setMicOn] = useState(false);
+  /** A push-to-talk turn is open: set on the tap itself, so the button reacts at once. */
+  const [talking, setTalking] = useState(false);
+  const talkingRef = useRef(false);
   const [muted, setMuted] = useState(false);
   /** The homeowner chose to talk (not only type), so the screen explains tap to talk. */
   const [voice, setVoice] = useState(false);
@@ -58,6 +61,8 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
   const room = useRef<Room | null>(null);
   const lkRef = useRef<typeof import("livekit-client") | null>(null);
   const meter = useRef<(() => void) | null>(null);
+  /** Made during a tap, so the browser lets it run; a context made later may stay suspended and read silence. */
+  const audioCtx = useRef<AudioContext | null>(null);
   const agentStateRef = useRef<AgentState>("idle");
   agentStateRef.current = agentState;
   const audio = useRef<HTMLMediaElement[]>([]);
@@ -90,16 +95,14 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     stopMeter();
     const r = room.current;
     const lk = lkRef.current;
+    const ctx = audioCtx.current;
     const track = r && lk ? r.localParticipant.getTrackPublication(lk.Track.Source.Microphone)?.track : undefined;
-    if (!lk || !track || track.kind !== lk.Track.Kind.Audio) return;
-    const analyser = lk.createAudioAnalyser(track as LocalAudioTrack, { cloneTrack: true });
-    // The analyser opens its own AudioContext, which browsers may start suspended: it then reads silence.
-    const ctx = analyser.analyser.context as AudioContext;
-    if (ctx.state !== "running") void ctx.resume();
+    if (!lk || !ctx || !track || track.kind !== lk.Track.Kind.Audio) return;
+    const m = levelMeter(ctx, track.mediaStreamTrack);
     let heard = false;
     let quietFor = 0;
     const timer = setInterval(() => {
-      const v = analyser.calculateVolume();
+      const v = m.read();
       setLevel(v);
       if (v > HEARD_LEVEL) heard = true;
       if (heard || agentStateRef.current !== "listening") return;
@@ -110,7 +113,7 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     }, 100);
     meter.current = () => {
       clearInterval(timer);
-      void analyser.cleanup();
+      m.stop();
     };
   }
 
@@ -128,9 +131,10 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     stopMeter();
     setDevices([]);
     setVoice(false);
+    talkingRef.current = false;
+    setTalking(false);
     for (const el of audio.current) el.remove();
     audio.current = [];
-    setMicOn(false);
     setAgentState("idle");
     setStatus({ state: "idle" });
     await r?.disconnect();
@@ -139,6 +143,7 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
   const start = useCallback(
     async (withMic: boolean) => {
       if (room.current) return;
+      if (withMic) wakeAudio();
       setStatus({ state: "connecting" });
       setMessages((cur) => (cur.length ? [...cur, { id: nextId(), from: "app", note: "New conversation. Your answers so far are kept." }] : cur));
       try {
@@ -217,18 +222,22 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
     if (!r) return false;
     try {
       await r.localParticipant.setMicrophoneEnabled(on);
-      setMicOn(on);
       if (on) {
         startMeter();
         await refreshDevices();
       } else stopMeter();
       return true;
     } catch {
-      setMicOn(false);
       setVoice(false);
       push({ id: nextId(), from: "app", note: "Microphone access is blocked in this browser. Allow it in the site settings, or just type." });
       return false;
     }
+  }
+
+  /** Called synchronously inside a tap. */
+  function wakeAudio() {
+    const ctx = (audioCtx.current ??= new AudioContext());
+    if (ctx.state !== "running") void ctx.resume();
   }
 
   async function toAgent(method: string, payload = "") {
@@ -256,13 +265,21 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
    * Voice detection can't tell the homeowner from a busy room, so the turn is theirs to end.
    */
   const toggleMic = useCallback(async () => {
-    const r = room.current;
-    if (!r) return;
-    if (!r.localParticipant.isMicrophoneEnabled) {
+    if (!room.current) return;
+    wakeAudio();
+    if (!talkingRef.current) {
+      talkingRef.current = true;
+      setTalking(true);
       await toAgent("start_turn");
       if (await setMic(true)) setVoice(true);
+      else {
+        talkingRef.current = false;
+        setTalking(false);
+      }
       return;
     }
+    talkingRef.current = false;
+    setTalking(false);
     await new Promise((done) => setTimeout(done, END_TURN_TAIL_MS));
     await setMic(false);
     await toAgent("end_turn");
@@ -294,9 +311,15 @@ export function useConversation(onTool: (name: string, args: unknown) => string)
 
   const showUpload = useCallback((task: AnalyzeTask) => push({ id: nextId(), from: "app", upload: task }), [push]);
 
-  useEffect(() => () => void room.current?.disconnect(), []);
+  useEffect(
+    () => () => {
+      void room.current?.disconnect();
+      void audioCtx.current?.close();
+    },
+    [],
+  );
 
-  return { status, agentState, messages, micOn, voice, muted, level, devices, deviceId, start, stop, sendText, toggleMic, toggleMute, selectDevice, notify, showUpload };
+  return { status, agentState, messages, micOn: talking, voice, muted, level, devices, deviceId, start, stop, sendText, toggleMic, toggleMute, selectDevice, notify, showUpload };
 }
 
 export type Conversation = ReturnType<typeof useConversation>;

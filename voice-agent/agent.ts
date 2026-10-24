@@ -56,11 +56,13 @@ export default defineAgent({
     });
 
     me.registerRpcMethod("start_turn", async () => {
+      console.log(`[turn] started by ${homeowner.identity}`);
       session.interrupt();
       session.clearUserTurn();
       return "ok";
     });
     me.registerRpcMethod("end_turn", async () => {
+      console.log(`[turn] ended by ${homeowner.identity}`);
       session.commitUserTurn();
       return "ok";
     });
