@@ -6,6 +6,8 @@ import { ResultCard } from "./components/ResultCard";
 import { allBuildings } from "./data";
 import { assess } from "./engine/assess";
 import type { BuildingInput } from "./engine/types";
+import { whatIf } from "./engine/whatIf";
+import { sourcesOf, withSource, type FieldSource, type Sources } from "./lib/sources";
 
 const EMPTY: BuildingInput = {
   construction_year: null,
@@ -31,7 +33,11 @@ function toInput(id: string): BuildingInput {
 export default function App() {
   const [presetId, setPresetId] = useState("example");
   const [input, setInput] = useState<BuildingInput>(() => toInput("example"));
+  const [sources, setSources] = useState<Sources>(() => sourcesOf(toInput("example"), "example"));
   const assessment = useMemo(() => assess(input), [input]);
+  const scenarios = useMemo(() => whatIf(input, assessment), [input, assessment]);
+  const markSources = (fields: (keyof BuildingInput)[], source: FieldSource) =>
+    setSources((s) => ({ ...s, ...Object.fromEntries(fields.map((f) => [f, source])) }));
 
   return (
     <div className="app">
@@ -46,8 +52,10 @@ export default function App() {
           <select
             value={presetId}
             onChange={(e) => {
+              const next = toInput(e.target.value);
               setPresetId(e.target.value);
-              setInput(toInput(e.target.value));
+              setInput(next);
+              setSources(sourcesOf(next, "example"));
             }}
           >
             {allBuildings.map((b) => (
@@ -64,11 +72,19 @@ export default function App() {
         <section className="panel">
           <h2>Your home</h2>
           {/* Remount per example home so results from the previous home don't linger. */}
-          <AiHelpers key={presetId} value={input} onChange={setInput} />
-          <InputForm value={input} onChange={setInput} />
+          <AiHelpers key={presetId} value={input} onChange={setInput} onSources={markSources} />
+          <InputForm
+            value={input}
+            sources={sources}
+            assumed={assessment.assumedInputs}
+            onChange={(next, key) => {
+              setInput(next);
+              setSources((s) => withSource(s, next, [key], "you"));
+            }}
+          />
         </section>
         <section className="panel">
-          <ResultCard a={assessment} />
+          <ResultCard a={assessment} whatIf={scenarios} sources={sources} input={input} />
         </section>
       </main>
 

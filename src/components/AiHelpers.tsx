@@ -10,6 +10,8 @@ interface Props {
   value: BuildingInput;
   /** Takes updater functions, so a slow AI answer never overwrites edits made meanwhile. */
   onChange: Dispatch<SetStateAction<BuildingInput>>;
+  /** Records which fields an upload filled in. */
+  onSources: (fields: (keyof BuildingInput)[], source: "bill" | "photo") => void;
 }
 
 type Status = { state: "idle" } | { state: "busy" } | { state: "error"; message: string };
@@ -54,7 +56,7 @@ function UploadButton(props: { label: string; accept: string; capture?: boolean;
   );
 }
 
-export function AiHelpers({ value: b, onChange }: Props) {
+export function AiHelpers({ value: b, onChange, onSources }: Props) {
   const [status, setStatus] = useState<Record<AnalyzeTask, Status>>({
     bill: { state: "idle" },
     radiator: { state: "idle" },
@@ -100,6 +102,14 @@ export function AiHelpers({ value: b, onChange }: Props) {
       energy_carrier: r.energy_carrier ?? cur.energy_carrier,
       energy_carrier_detail: r.energy_carrier_detail ?? cur.energy_carrier_detail,
     }));
+    onSources(
+      [
+        "annual_consumption_kwh",
+        ...(r.energy_carrier ? (["energy_carrier"] as const) : []),
+        ...(r.energy_carrier_detail ? (["energy_carrier_detail"] as const) : []),
+      ],
+      "bill",
+    );
   }
 
   async function onRadiator(file: File) {
@@ -114,9 +124,11 @@ export function AiHelpers({ value: b, onChange }: Props) {
   function applyRadiator() {
     if (!radiator) return;
     const { r } = radiator;
+    const pipeKnown = (p: BuildingInput["pipe_system"]) => p != null && p !== "unknown";
+    const usePipe = r.pipe_system_guess !== "unknown" && r.pipe_system_confidence !== "low";
     onChange((cur) => {
       const next: BuildingInput = { ...cur };
-      if (r.pipe_system_guess !== "unknown" && r.pipe_system_confidence !== "low" && (!cur.pipe_system || cur.pipe_system === "unknown")) {
+      if (usePipe && !pipeKnown(cur.pipe_system)) {
         next.pipe_system = r.pipe_system_guess;
       }
       if (usableSize(r)) {
@@ -127,6 +139,7 @@ export function AiHelpers({ value: b, onChange }: Props) {
       }
       return next;
     });
+    onSources([...(usePipe && !pipeKnown(b.pipe_system) ? (["pipe_system"] as const) : []), ...(usableSize(r) ? (["radiators"] as const) : [])], "photo");
     setRadiator(null);
   }
 

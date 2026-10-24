@@ -2,6 +2,7 @@ import {
   CONSUMPTION_UNCERTAINTY,
   CONTRADICTION_RATIO,
   DEFAULT_PERSONS,
+  EFFICIENT_FLOW_C,
   FULL_LOAD_HOURS,
   HOT_WATER_KWH_PER_PERSON,
   IMPLAUSIBLY_LOW_W_PER_M2,
@@ -22,7 +23,18 @@ import { estimateCosts } from "./costs";
 import { estimateFlow, radiatorInventory } from "./flow";
 import { estimateHeatLoad, hotWaterKwh } from "./heatLoad";
 import { extractSignals, type Signals } from "./signals";
-import type { Assessment, Assumption, BuildingInput, Check, FlowResult, HeatLoadResult, Verdict } from "./types";
+import type {
+  Assessment,
+  AssumedInputs,
+  Assumption,
+  BuildingInput,
+  Check,
+  CheckStatus,
+  FlowClass,
+  FlowResult,
+  HeatLoadResult,
+  Verdict,
+} from "./types";
 
 const CURRENT_YEAR = new Date().getFullYear();
 /** Plausible ranges; values outside are dropped and reported instead of computed with. */
@@ -58,6 +70,22 @@ const ALWAYS_TECHNICIAN = [
 
 const kw = (v: number) => `${v.toFixed(1)} kW`;
 
+// Homeowner actions. Each must be something a homeowner can do without a technician.
+const ACTION = {
+  enterLoadData: "Upload your last annual energy bill or type in the yearly consumption, and add the floor area and construction year.",
+  checkArea: "Check whether the floor area includes every heated room (basement, attic, extension) and correct it if not. Tell the technician about any other large heat users.",
+  envelopeFirst: "Ask an energy advisor which insulation measures would lower the heat load before sizing the heat pump.",
+  heatingType: "Choose radiators, underfloor heating or both under Heating.",
+  flowTest: `Try the ${EFFICIENT_FLOW_C} °C test this winter: set your boiler's flow temperature (or heating curve) to ${EFFICIENT_FLOW_C} °C for a few cold days. If every room stays warm, your radiators most likely suit a heat pump. Note the rooms that don't, so the technician knows which radiators to replace.`,
+  confirmLe55: `Photograph each radiator type from the side, or try the ${EFFICIENT_FLOW_C} °C test: set your boiler's flow temperature to ${EFFICIENT_FLOW_C} °C for a few cold days and see if every room stays warm.`,
+  coldRooms: `Note which rooms get warm last. Larger radiators there are usually the cheapest way to get down to ${EFFICIENT_FLOW_C} °C.`,
+  moreRadiatorPhotos: "Photograph the remaining radiator types and enter the total number of radiators under Radiators.",
+  pipePhotos: "Photograph the pipes between two radiators and in the boiler room, so the technician can plan ahead.",
+  identifyPipes: "Photograph the pipe between two radiators. One pipe running from radiator to radiator points to a single-pipe system.",
+  fillMissing: "Add the missing values in the form. Each one makes the result more reliable.",
+  fixIgnored: "Correct these values in the form.",
+} as const;
+
 function loadChecks(b: BuildingInput, load: HeatLoadResult, s: Signals): Check[] {
   const checks: Check[] = [];
   if (load.best == null) {
@@ -66,6 +94,7 @@ function loadChecks(b: BuildingInput, load: HeatLoadResult, s: Signals): Check[]
       status: "unknown",
       title: "Heat load can't be estimated yet",
       detail: "Add the floor area and construction year, or the annual consumption from your energy bill.",
+      action: ACTION.enterLoadData,
     });
     return checks;
   }
@@ -95,6 +124,7 @@ function loadChecks(b: BuildingInput, load: HeatLoadResult, s: Signals): Check[]
         title: "Consumption is much higher than typical for this building",
         detail: `The bill implies ~${kw(consumption.kw)}, but a ${b.construction_year} house of ${b.floor_area_m2} m² typically needs ${kw(area.kw.low)}–${kw(area.kw.high)}. We size with the higher value. Possible causes: ${causes.join("; ")}.`,
         technician: true,
+        action: ACTION.checkArea,
       });
     } else if (consumption.reliability === "lowerBound") {
       checks.push({
@@ -128,6 +158,7 @@ function loadChecks(b: BuildingInput, load: HeatLoadResult, s: Signals): Check[]
       title: "Very high heat load for a single heat pump",
       detail: `Above ~${LARGE_LOAD_KW} kW you need a large unit or a cascade. Envelope improvements first are usually cheaper.`,
       technician: true,
+      action: ACTION.envelopeFirst,
     });
   }
   return checks;
@@ -143,6 +174,7 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
       status: "unknown",
       title: "Heating type unknown",
       detail: "Radiators, underfloor heating or both? That decides the flow temperature, so we can't give a first answer without it.",
+      action: ACTION.heatingType,
     });
     return checks;
   }
@@ -157,14 +189,17 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
       title: "Radiators likely work at ≤ 55 °C",
       detail: `${flow.reason}. JAZ ${flow.jaz}.${observed ? "" : " Radiator type and size are not documented yet: a photo of each radiator type (from the side) would confirm this."}`,
       technician: !observed,
+      action: observed ? undefined : ACTION.confirmLe55,
     });
   } else if (flow.flowClass === "55to60") {
+    const observed = inv.complete || b.flow_temperature_c != null;
     checks.push({
       id: "flow",
       status: "warning",
       title: "Radiators may need 55–60 °C",
       detail: `${flow.reason}. That still works, but at JAZ ${flow.jaz} instead of 3.5, so running costs are higher. Replacing a few small radiators often fixes this.`,
       technician: true,
+      action: observed ? ACTION.coldRooms : ACTION.flowTest,
     });
   } else {
     checks.push({
@@ -173,6 +208,7 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
       title: "Radiators need more than 60 °C",
       detail: `${flow.reason}. A heat pump would run inefficiently, and the challenge gives no efficiency value for it, so we show no running costs. This is fixable: larger radiators in the critical rooms or better insulation.`,
       technician: true,
+      action: ACTION.coldRooms,
     });
   }
 
@@ -182,6 +218,7 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
       status: "info",
       title: `${inv.count} of ${inv.total ?? "?"} radiators documented by photo`,
       detail: `Photos are used for the radiator check once every radiator is covered${inv.total == null ? " and the total number is entered under Radiators (e.g. \"12 radiators\")" : ""}. Until then the estimate uses the heat load per m².`,
+      action: ACTION.moreRadiatorPhotos,
     });
   }
 
@@ -194,6 +231,7 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
         title: "Single-pipe heating system",
         detail: "The radiators are connected in series, so the last ones get cooler water. This often needs a higher flow temperature, larger end radiators or partial conversion. It can still work, after an on-site check.",
         technician: true,
+        action: ACTION.pipePhotos,
       });
     } else if (b.pipe_system === "two-pipe") {
       checks.push({ id: "pipes", status: "ok", title: "Two-pipe system", detail: "Each radiator gets water at the same temperature: standard and fine." });
@@ -204,6 +242,7 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
         title: "Pipe system unknown, and single-pipe was common in this era",
         detail: "Single-pipe systems were common in the 1960s–70s. A technician should check, because it can require a higher flow temperature.",
         technician: true,
+        action: ACTION.identifyPipes,
       });
     } else {
       checks.push({
@@ -212,6 +251,7 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
         title: "Pipe system not documented",
         detail: `Single-pipe is unlikely for a house built ${year ?? "in an unknown year"}, but we can't confirm it from the data. A photo of the radiator connections can help.`,
         technician: true,
+        action: ACTION.identifyPipes,
       });
     }
   }
@@ -285,6 +325,7 @@ function contextChecks(b: BuildingInput, s: Signals, ignored: string[]): Check[]
       status: "unknown",
       title: "Missing information",
       detail: `Not known yet: ${missing.join(", ")}. This lowers our confidence, not the result.`,
+      action: ACTION.fillMissing,
     });
   }
   if (ignored.length) {
@@ -293,6 +334,7 @@ function contextChecks(b: BuildingInput, s: Signals, ignored: string[]): Check[]
       status: "unknown",
       title: "Some values look wrong and were ignored",
       detail: `Please check: ${ignored.join(", ")}.`,
+      action: ACTION.fixIgnored,
     });
   }
   return checks;
@@ -321,6 +363,36 @@ function headlineOf(b: BuildingInput, verdict: Verdict, checks: Check[], load: H
     return `Probably suitable, but check first: ${warnings.join("; ")}.`;
   }
   return "Likely suitable for a heat pump, based on the information available.";
+}
+
+const STEP_ORDER: CheckStatus[] = ["obstacle", "warning", "unknown", "info", "ok"];
+
+function nextStepsOf(checks: Check[]): string[] {
+  const steps = [...checks]
+    .sort((x, y) => STEP_ORDER.indexOf(x.status) - STEP_ORDER.indexOf(y.status))
+    .flatMap((c) => (c.action ? [c.action] : []));
+  return [...new Set(steps)];
+}
+
+const FLOW_LABEL: Record<FlowClass, string> = {
+  underfloor: "~35 °C",
+  le55: `≤ ${EFFICIENT_FLOW_C} °C`,
+  "55to60": "55–60 °C",
+  gt60: "> 60 °C",
+};
+
+/** Empty fields the engine filled in itself, so the UI can show them as assumed instead of known. */
+function assumedInputsOf(b: BuildingInput, flow: FlowResult): AssumedInputs {
+  const out: AssumedInputs = {};
+  if (b.hot_water_via_heating == null) out.hot_water_via_heating = { value: "yes", kind: "assumed" };
+  if (b.persons_in_household == null && b.hot_water_via_heating !== false) {
+    out.persons_in_household = { value: `${DEFAULT_PERSONS}`, kind: "assumed" };
+  }
+  if (b.energy_carrier == null && b.annual_consumption_kwh) out.energy_carrier = { value: "gas or oil boiler", kind: "assumed" };
+  if (b.flow_temperature_c == null && b.heat_distribution) {
+    out.flow_temperature_c = { value: FLOW_LABEL[flow.flowClass], kind: "estimated" };
+  }
+  return out;
 }
 
 export function assess(raw: BuildingInput): Assessment {
@@ -406,5 +478,7 @@ export function assess(raw: BuildingInput): Assessment {
     checks,
     assumptions,
     technicianChecklist,
+    nextSteps: nextStepsOf(checks),
+    assumedInputs: assumedInputsOf(b, flow),
   };
 }

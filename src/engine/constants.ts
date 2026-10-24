@@ -13,6 +13,9 @@ export const PRICE_EUR_PER_KWH = { gas: 0.11, oil: 0.17 } as const; // challenge
 /** challenge: fixed JAZ per flow-temperature class. Above 60 °C there is no sourced value. */
 export const JAZ = { underfloor: 4.0, le55: 3.5, "55to60": 2.8 } as const;
 
+/** challenge: heat pumps run efficiently up to about this flow temperature (°C). */
+export const EFFICIENT_FLOW_C = 55;
+
 /** challenge: radiators deliver roughly half their rated (75 °C) output at 55 °C. */
 export const RADIATOR_OUTPUT_FACTOR_55C = 0.5;
 /** ours: and roughly 60 % at 60 °C. */
