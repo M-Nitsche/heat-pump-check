@@ -9,7 +9,6 @@ const SEGMENTS = { idle: [0, 90], listening: [90, 150], thinking: [150, 210], sp
 export type Mood = keyof typeof SEGMENTS;
 /** A telling still frame per mood, for people who prefer reduced motion. */
 const STILL: Record<Mood, number> = { idle: 0, listening: 106, thinking: 190, speaking: 216 };
-const RATIO = 170 / 220;
 
 export function moodOf(state: AgentState | null): Mood {
   if (state === "listening" || state === "speaking") return state;
@@ -28,8 +27,8 @@ function show(a: AnimationItem, mood: Mood) {
   }
 }
 
-/** Decorative: the state is always also said in text next to it. */
-export function Mascot({ mood, width, className }: { mood: Mood; width: number; className?: string }) {
+/** Decorative: the state is always also said in text next to it. Without `width`, CSS sizes it (the height follows). */
+export function Mascot({ mood, width, className }: { mood: Mood; width?: number; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const anim = useRef<AnimationItem | null>(null);
   const current = useRef(mood);
@@ -55,5 +54,5 @@ export function Mascot({ mood, width, className }: { mood: Mood; width: number; 
     if (anim.current) show(anim.current, mood);
   }, [mood]);
 
-  return <div ref={box} className={`mascot${className ? ` ${className}` : ""}`} style={{ width, height: Math.round(width * RATIO) }} aria-hidden />;
+  return <div ref={box} className={`mascot${className ? ` ${className}` : ""}`} style={width ? { width } : undefined} aria-hidden />;
 }

@@ -411,6 +411,14 @@ th { font-weight: 600; width: 38%; }
 /* Chat mascot (Lottie, see scripts/make-mascot.py) */
 .mascot { flex: none; }
 .mascot svg { display: block; }
-.chat-head .mascot + h2 { flex: 1; align-self: center; }
+.mascot { aspect-ratio: 220 / 170; }
 .chat-start .mascot.hello { margin: 24px 0 0 -12px; }
+/* Mascot, status and input in one row that sticks to the bottom while the transcript scrolls. */
+.stage { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: flex-end; gap: 18px; background: var(--panel);
+  border-top: 1px solid var(--border); padding: 14px 0 16px; }
+.stage .mascot { width: clamp(120px, 14vw, 184px); margin: -10px 0 -6px -12px; }
+.stage-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.stage .agent-state { margin-top: 0; font-size: 14px; }
+.stage .composer { border-top: none; padding-top: 0; }
+@media (max-width: 560px) { .stage { gap: 10px; } .stage .mascot { width: 96px; } }
 .dock { padding-left: 8px; }

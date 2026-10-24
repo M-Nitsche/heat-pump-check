@@ -102,13 +102,7 @@ export function TalkScreen(props: {
     <div className="talk">
       <section className={`chat${connected ? " on" : ""}`}>
         <div className="chat-head">
-          {connected && <Mascot mood={moodOf(conv.agentState)} width={84} />}
           <h2>Talk it through</h2>
-          {connected && (
-            <span className={`agent-state s-${conv.agentState}`} aria-live="polite">
-              <i aria-hidden /> {STATE_LABEL[conv.agentState]}
-            </span>
-          )}
         </div>
 
         {!connected ? (
@@ -149,15 +143,24 @@ export function TalkScreen(props: {
               )}
               <div ref={end} />
             </div>
-            <form className="composer" onSubmit={send}>
-              <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} aria-label={conv.micOn ? "Mute your microphone" : "Turn on your microphone"}>
-                <Icon name={conv.micOn ? "mic" : "micOff"} />
-              </button>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder={conv.micOn ? "Talk, or type here…" : "Type your answer…"} aria-label="Your message" />
-              <button type="submit" className="btn" disabled={!text.trim()}>
-                Send
-              </button>
-            </form>
+            {/* The mascot sits by the input and stays in view while the transcript scrolls. */}
+            <div className="stage">
+              <Mascot mood={moodOf(conv.agentState)} />
+              <div className="stage-main">
+                <span className={`agent-state s-${conv.agentState}`} aria-live="polite">
+                  <i aria-hidden /> {STATE_LABEL[conv.agentState]}
+                </span>
+                <form className="composer" onSubmit={send}>
+                  <button type="button" className={`mic${conv.micOn ? " on" : ""}`} aria-pressed={conv.micOn} onClick={conv.toggleMic} aria-label={conv.micOn ? "Mute your microphone" : "Turn on your microphone"}>
+                    <Icon name={conv.micOn ? "mic" : "micOff"} />
+                  </button>
+                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder={conv.micOn ? "Talk, or type here…" : "Type your answer…"} aria-label="Your message" />
+                  <button type="submit" className="btn" disabled={!text.trim()}>
+                    Send
+                  </button>
+                </form>
+              </div>
+            </div>
             <div className="chat-foot small">
               <button type="button" className="link" onClick={conv.toggleMute}>
                 {conv.muted ? "Turn the assistant's voice on" : "Mute the assistant's voice"}
