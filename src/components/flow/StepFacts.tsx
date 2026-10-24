@@ -11,7 +11,6 @@ export function StepFacts(props: StepProps & { openDetails: () => void }) {
   return (
     <StepFrame
       step={2}
-      kicker="Step 3 · Quick questions"
       title="A few facts about your home"
       intro={`"Don't know" is a fine answer. It lowers our confidence, never the result.`}
       go={props.go}
