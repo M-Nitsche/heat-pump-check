@@ -7,7 +7,6 @@ import { ConversationDock, TalkScreen } from "./components/chat/TalkScreen";
 import { Calibration } from "./components/Calibration";
 import { StepAddress } from "./components/flow/StepAddress";
 import { Questions } from "./components/flow/Questions";
-import type { Outdoor } from "./components/flow/Uploads";
 import { Intro, type Screen } from "./components/flow/Wizard";
 import { Report } from "./components/report/Report";
 import { Icon } from "./components/ui";
@@ -21,7 +20,7 @@ import { markDone, NO_PROGRESS, type Progress } from "./questions/flow";
 import type { AnalyzeTask } from "./shared/aiSchemas";
 import type { Place } from "./lib/geocode";
 import { sourcesOf, withSource, type FieldSource, type Sources } from "./lib/sources";
-import type { BillResult } from "./lib/uploads";
+import type { BillEvidence, OutdoorEvidence, RadiatorEvidence } from "./lib/evidence";
 
 const EMPTY: BuildingInput = {
   construction_year: null,
@@ -55,8 +54,10 @@ export default function App() {
   const [input, setInput] = useState<BuildingInput>(EMPTY);
   const [sources, setSources] = useState<Sources>({});
   const [active, setActive] = useState<string[]>([]);
-  const [bill, setBill] = useState<BillResult | null>(null);
-  const [outdoor, setOutdoor] = useState<Outdoor | null>(null);
+  // What was uploaded and read, so the result can show which answer came from which file.
+  const [bill, setBillState] = useState<BillEvidence | null>(null);
+  const [radiatorPhotos, setRadiatorPhotos] = useState<RadiatorEvidence[]>([]);
+  const [outdoor, setOutdoor] = useState<OutdoorEvidence | null>(null);
   // Kept beside the input, not in it: the address only decides whether the home lies in the service area, not the verdict.
   const [address, setAddress] = useState<Place | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -87,6 +88,13 @@ export default function App() {
     setSources((s) => withSource(s, patch as BuildingInput, Object.keys(patch) as (keyof BuildingInput)[], source));
   }, []);
   const closeDrawer = useCallback(() => setDrawer(false), []);
+  const addRadiatorPhoto = useCallback((e: Omit<RadiatorEvidence, "id">) => setRadiatorPhotos((cur) => [...cur, { ...e, id: Date.now() }]), []);
+  const setBill = useCallback((next: BillEvidence | null) => {
+    setBillState((cur) => {
+      if (cur?.pdfUrl && cur.pdfUrl !== next?.pdfUrl) URL.revokeObjectURL(cur.pdfUrl);
+      return next;
+    });
+  }, []);
 
   // The agent's tool calls arrive over RPC between renders, so they read and write through refs.
   const live = useRef({ input, progress, sources });
@@ -120,6 +128,7 @@ export default function App() {
     setSources(id ? sourcesOf(next, "example") : {});
     setActive([]);
     setBill(null);
+    setRadiatorPhotos([]);
     setOutdoor(null);
     setAddress(null);
     setProgress(NO_PROGRESS);
@@ -168,6 +177,8 @@ export default function App() {
           onBill={setBill}
           outdoor={outdoor}
           onOutdoor={setOutdoor}
+          onRadiatorUsed={addRadiatorPhoto}
+          onRadiatorsCleared={() => setRadiatorPhotos([])}
         />
       );
       break;
@@ -179,7 +190,7 @@ export default function App() {
           input={input}
           sources={sources}
           progress={progress}
-          uploads={{ input, edit, onOutdoor: setOutdoor, onDone: onUploadDone }}
+          uploads={{ input, edit, onOutdoor: setOutdoor, onBill: setBill, onRadiatorUsed: addRadiatorPhoto, onDone: onUploadDone }}
           onReport={() => go("report")}
         />
       );
@@ -198,6 +209,8 @@ export default function App() {
           onToggle={(id) => setActive((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
           onResetWhatIf={() => setActive([])}
           outcomes={outcomes}
+          bill={bill}
+          radiatorPhotos={radiatorPhotos}
           outdoor={outdoor}
           address={address}
           onEdit={() => setDrawer(true)}

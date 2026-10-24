@@ -3,14 +3,15 @@ import type { Assessment, BuildingInput, WhatIfResult } from "../../engine/types
 import type { Scenario } from "../../engine/whatIf";
 import type { Place } from "../../lib/geocode";
 import type { Sources } from "../../lib/sources";
+import type { BillEvidence, OutdoorEvidence, RadiatorEvidence } from "../../lib/evidence";
 import { AreaNote } from "../flow/StepAddress";
-import type { Outdoor } from "../flow/Uploads";
 import { Card } from "../ui";
 import { CostBars, FlowScale, LoadStrip } from "./Charts";
 import { Details } from "./Details";
 import { HouseDiagram } from "./HouseDiagram";
 import { Hero, Kpis, NextStep } from "./Summary";
 import { WhatIfSwitches } from "./WhatIfSwitches";
+import { YourAnswers } from "./YourAnswers";
 
 interface Props {
   title: string;
@@ -25,7 +26,9 @@ interface Props {
   onToggle: (id: string) => void;
   onResetWhatIf: () => void;
   outcomes: WhatIfResult;
-  outdoor: Outdoor | null;
+  bill: BillEvidence | null;
+  radiatorPhotos: RadiatorEvidence[];
+  outdoor: OutdoorEvidence | null;
   address: Place | null;
   onEdit: () => void;
 }
@@ -44,9 +47,10 @@ export function Report(p: Props) {
           </button>
         </div>
       )}
-      <Hero a={a} sources={p.sources} input={p.input} title={p.title} />
+      <Hero a={a} input={p.shownInput} title={p.title} hasWhatIf={p.options.length > 0} />
       {p.address && <AreaNote address={p.address} compact />}
-      <Kpis a={a} />
+      <YourAnswers a={p.base} input={p.input} sources={p.sources} bill={p.bill} radiatorPhotos={p.radiatorPhotos} outdoor={p.outdoor} onEdit={p.onEdit} />
+      <Kpis a={a} input={p.shownInput} />
       <NextStep
         a={a}
         onMore={() => {

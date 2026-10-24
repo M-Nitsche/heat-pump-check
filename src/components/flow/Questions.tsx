@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { AssumedInputs, BuildingInput } from "../../engine/types";
 import type { FieldSource, Sources } from "../../lib/sources";
-import type { BillResult } from "../../lib/uploads";
+import type { BillEvidence, RadiatorEvidence } from "../../lib/evidence";
 import {
   applyAnswer,
   currentChoice,
@@ -37,10 +37,12 @@ export interface QuestionsProps {
   /** Leave the questions: back to the address step, or on to the result. */
   onBack: () => void;
   onDone: () => void;
-  bill: BillResult | null;
-  onBill: (r: BillResult) => void;
+  bill: BillEvidence | null;
+  onBill: (b: BillEvidence) => void;
   outdoor: Outdoor | null;
   onOutdoor: (o: Outdoor) => void;
+  onRadiatorUsed?: (e: Omit<RadiatorEvidence, "id">) => void;
+  onRadiatorsCleared?: () => void;
 }
 
 /** Pictures for choices, by "question.choice". Questions without any show text cards. */
@@ -278,7 +280,9 @@ function Hero({ q }: { q: Question }) {
 /** The upload that can answer this question instead. */
 function Fallback({ q, props }: { q: Question; props: QuestionsProps }) {
   const task = q.kind === "upload" ? q.task : q.kind === "choice" || q.kind === "number" ? q.upload : undefined;
-  if (task === "radiator") return <RadiatorUpload input={props.input} edit={props.edit} />;
+  if (task === "radiator") {
+    return <RadiatorUpload input={props.input} edit={props.edit} onRadiatorUsed={props.onRadiatorUsed} onRadiatorsCleared={props.onRadiatorsCleared} />;
+  }
   if (task === "outdoor") return <OutdoorUpload outdoor={props.outdoor} onOutdoor={props.onOutdoor} />;
   return null;
 }

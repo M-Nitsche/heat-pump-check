@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import type { Assessment, BuildingInput, Check, CheckStatus } from "../../engine/types";
-import type { Outdoor } from "../flow/Uploads";
+import type { OutdoorEvidence } from "../../lib/evidence";
 import { SEVERITY, STATUS_COLOR, STATUS_LABEL } from "../ui";
 import { CheckRow } from "./Details";
 
@@ -32,7 +32,7 @@ function worst(statuses: CheckStatus[]): CheckStatus {
   return statuses.reduce<CheckStatus>((w, x) => (SEVERITY.indexOf(x) > SEVERITY.indexOf(w) ? x : w), "ok");
 }
 
-export function HouseDiagram({ a, input, outdoor }: { a: Assessment; input: BuildingInput; outdoor: Outdoor | null }) {
+export function HouseDiagram({ a, input, outdoor }: { a: Assessment; input: BuildingInput; outdoor: OutdoorEvidence | null }) {
   const [spot, setSpot] = useState<Spot>("radiators");
   const ufh = input.heat_distribution === "underfloor";
   const single = input.pipe_system === "single-pipe";

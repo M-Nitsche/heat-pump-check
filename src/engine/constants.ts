@@ -71,3 +71,84 @@ export const RADIATOR_W_PER_M2_FACE: Record<string, number> = {
   "22": 2900,
   "33": 4100,
 };
+
+// ---------------------------------------------------------------------------------------------
+// Upfront investment, German market, consumer prices incl. VAT, as researched in October 2026.
+// "VZ RLP" = Verbraucherzentrale Rheinland-Pfalz evaluations of real offers for air-to-water heat
+// pumps in single-family homes (160 offers Oct 2024–May 2025, 160 offers 2025/26).
+// ---------------------------------------------------------------------------------------------
+
+export interface EurRange {
+  low: number;
+  high: number;
+}
+
+/** ADAC: the heat pump unit alone costs about 8,000–16,000 €. ours: the split by size within that (above 14 kW extrapolated). */
+export const HP_UNIT_EUR_BY_KW: (EurRange & { upToKw: number })[] = [
+  { upToKw: 7, low: 8000, high: 11000 },
+  { upToKw: 10, low: 9500, high: 13000 },
+  { upToKw: 14, low: 11000, high: 15000 },
+  { upToKw: 18, low: 13000, high: 17000 },
+  { upToKw: Infinity, low: 15000, high: 20000 },
+];
+/** VZ RLP 2025: hot water in the offers averaged about 2,600 €. ours: the band around it. */
+export const DHW_TANK_EUR: EurRange = { low: 2000, high: 3500 };
+/** ours: a small buffer tank (VZ RLP: most offered buffers were ≤ 300 l); not every system needs one. */
+export const BUFFER_TANK_EUR: EurRange = { low: 0, high: 1500 };
+/** VZ RLP 2025: installation labour 2,350–12,500 €, mean about 7,000 €. ours: the typical band. */
+export const LABOUR_EUR: EurRange = { low: 5500, high: 9500 };
+/** VZ RLP (via 42watt, 2026): electrical installation median about 2,600 €. ours: the band around it. */
+export const ELECTRICAL_EUR: EurRange = { low: 2000, high: 4000 };
+/** Consumer guides (2026): a too small meter cabinet costs 800–1,500 €. Only some houses need it, hence 0 €. */
+export const METER_CABINET_EUR: EurRange = { low: 0, high: 1500 };
+/** Consumer guides (2026): foundation and mounting of the outdoor unit 300–1,500 €. */
+export const FOUNDATION_EUR: EurRange = { low: 300, high: 1500 };
+/** Consumer guides (2026): hydraulic balancing (method B) 500–1,500 €. */
+export const BALANCING_EUR: EurRange = { low: 500, high: 1500 };
+/** Consumer guides (2026): room-by-room heat load calculation 500–1,200 €. */
+export const HEAT_LOAD_CALC_EUR: EurRange = { low: 500, high: 1200 };
+/** ours: pipes, fittings, condensate drain and small parts that offers list as "other material". */
+export const MATERIAL_EUR: EurRange = { low: 1000, high: 3000 };
+/** Consumer guides (2026): removing a gas boiler about 300 € (ours: up to 800 €); oil boiler plus tank 800–4,000 €. */
+export const REMOVAL_EUR: Record<"gas" | "oil" | "other", EurRange> = {
+  gas: { low: 300, high: 800 },
+  oil: { low: 1000, high: 4000 },
+  other: { low: 300, high: 800 },
+};
+/** VZ RLP 2026: replacing a radiator averaged 679 €. ours: 600–900 € each. */
+export const RADIATOR_REPLACEMENT_EUR: EurRange = { low: 600, high: 900 };
+/** ours: how many radiators typically need replacing, by flow-temperature class. */
+export const RADIATORS_TO_REPLACE: Record<"55to60" | "gt60", EurRange> = { "55to60": { low: 2, high: 4 }, gt60: { low: 4, high: 8 } };
+/** VZ RLP 2025/26: 160 real offers ranged 21,099–54,168 €, mean about 36,400 €. Shown as a cross-check. */
+export const MARKET_TOTAL_EUR = { low: 21099, high: 54168, mean: 36400 };
+
+/** KfW 458 (kfw.de, rules from 21 Jul 2026). The cost cap applies until 31 Jan 2027, then falls by 750 € every half year. */
+/**
+ * KfW 358 "Ergänzungskredit Plus" (kfw.de, Merkblatt valid from 24 Sep 2026): loan for the rest of the cost with an
+ * extra interest discount for owner-occupiers with a taxable household income up to 90,000 €; up to 120,000 € per
+ * unit; only once a grant (458) is approved.
+ */
+export const KFW_358 = { incomeLimitEur: 90000, maxLoanPerUnitEur: 120000 } as const;
+
+export const KFW_458 = {
+  eligibleCostCapEur: 28000,
+  capValidUntil: "31 Jan 2027",
+  baseRate: 0.3,
+  /** Replacing a working oil, coal, night-storage or gas single-flat (Etagen-) heating, or a gas heating ≥ 20 years old. */
+  climateSpeedBonus: 0.16,
+  /**
+   * Income bonus for owner-occupiers (main home), by taxable household income averaged over the 2nd and 3rd year
+   * before applying. With a child under 18 every limit is 10,000 € higher, once (not per child).
+   */
+  incomeBonus: [
+    { upToEur: 30000, rate: 0.4 },
+    { upToEur: 40000, rate: 0.3 },
+    { upToEur: 50000, rate: 0.1 },
+  ],
+  childSupplementEur: 10000,
+  incomeBonusMax: 0.4,
+  /** The 80 % cap applies up to this income (plus the child supplement); above it 70 %. */
+  lowIncomeCapUpToEur: 30000,
+  maxRate: 0.7,
+  maxRateLowIncome: 0.8,
+} as const;

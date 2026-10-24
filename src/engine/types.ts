@@ -118,6 +118,50 @@ export interface CostResult {
   heatPumpEur: number;
   heatPumpRangeEur: Range;
   fuelPriceLabel: string | null;
+  // The steps behind the numbers, so the UI can explain them without recomputing.
+  /** Fuel bought per year (kWh): from the bill, or estimated from the heat load when there is no bill. */
+  fuelKwh: number;
+  fuelFromBill: boolean;
+  /** Heat the home actually gets per year (heating + hot water); the heat pump must deliver the same. */
+  usefulHeatKwh: number;
+  /** Heat-pump electricity per year (kWh) at the chosen JAZ. */
+  heatPumpElectricityKwh: number;
+  fuelPriceEurPerKwh: number | null;
+}
+
+export interface CostItem {
+  id: string;
+  label: string;
+  eur: Range;
+  /** Why it is in the estimate, or when it is needed. */
+  note: string;
+  source: string;
+}
+
+export interface SubsidyScenario {
+  id: "base" | "climate" | "income";
+  label: string;
+  rate: number;
+  grantEur: Range;
+  /** Whether the condition is met for this home, from what we know. */
+  applies: "yes" | "maybe" | "no";
+  condition: string;
+}
+
+export interface InvestmentResult {
+  /** Heat pump size the unit price is based on (kW). */
+  sizeKw: number;
+  items: CostItem[];
+  total: Range;
+  /** Things that can add cost but can't be priced without an on-site visit. */
+  notIncluded: string[];
+  subsidies: SubsidyScenario[];
+  /** Net cost with the subsidy that clearly applies (base, plus the climate bonus when the old heating qualifies). */
+  netRate: number;
+  net: Range;
+  /** Net cost ÷ yearly savings on running costs; null when there are no savings to compare with. */
+  paybackYears: Range | null;
+  market: { low: number; high: number; mean: number };
 }
 
 export type Verdict = "green" | "yellow" | "red";
@@ -158,6 +202,7 @@ export interface Assessment {
   heatLoad: HeatLoadResult;
   flow: FlowResult;
   costs: CostResult | null;
+  investment: InvestmentResult | null;
   checks: Check[];
   assumptions: Assumption[];
   technicianChecklist: string[];

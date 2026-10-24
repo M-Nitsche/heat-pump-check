@@ -2,9 +2,9 @@ import { useState } from "react";
 import { billEvent, outdoorEvent, radiatorEvent, type UploadEvent } from "../../chat/events";
 import type { BuildingInput } from "../../engine/types";
 import type { FieldSource } from "../../lib/sources";
-import { radiatorPatch, useAnalyze, type OutdoorResult, type RadiatorResult } from "../../lib/uploads";
+import type { BillEvidence, OutdoorEvidence, RadiatorEvidence } from "../../lib/evidence";
+import { radiatorPatch, useAnalyze, type BillResult, type OutdoorResult, type RadiatorResult } from "../../lib/uploads";
 import type { AnalyzeTask } from "../../shared/aiSchemas";
-import type { Outdoor } from "../flow/Uploads";
 import { PRIVACY_HINT } from "../flow/Wizard";
 import { DropButton, type IconName } from "../ui";
 
@@ -17,7 +17,10 @@ const LOOK: Record<AnalyzeTask, { icon: IconName; title: string; hint: string; a
 export interface UploadHandlers {
   input: BuildingInput;
   edit: (patch: Partial<BuildingInput>, source: FieldSource) => void;
-  onOutdoor: (o: Outdoor) => void;
+  onOutdoor: (o: OutdoorEvidence) => void;
+  /** Keep the upload and its reading, so the result can show where answers came from. */
+  onBill: (b: BillEvidence) => void;
+  onRadiatorUsed: (e: Omit<RadiatorEvidence, "id">) => void;
   /** Marks the matching upload question as done. */
   onDone: (task: AnalyzeTask) => void;
   notify: (note: string, forAgent: string) => void;
@@ -42,6 +45,12 @@ export function ChatUpload({ task, ...h }: UploadHandlers & { task: AnalyzeTask 
     if (!out) return;
     if (task === "bill") {
       const e = billEvent(out.result as Parameters<typeof billEvent>[0]);
+      h.onBill({
+        r: out.result as BillResult,
+        fileName: f.name,
+        preview: out.previewUrl,
+        pdfUrl: f.type === "application/pdf" ? URL.createObjectURL(f) : undefined,
+      });
       if (e.patch) h.edit(e.patch, "bill");
       finish(e);
     } else if (task === "outdoor") {
@@ -57,7 +66,9 @@ export function ChatUpload({ task, ...h }: UploadHandlers & { task: AnalyzeTask 
 
   function applyRadiator() {
     if (!radiator) return;
-    h.edit(radiatorPatch(h.input, radiator.r, count), "photo");
+    const patch = radiatorPatch(h.input, radiator.r, count);
+    h.edit(patch, "photo");
+    h.onRadiatorUsed({ ...radiator, count, usedFor: Object.keys(patch) as (keyof BuildingInput)[] });
     finish(radiatorEvent(radiator.r, count));
     setRadiator(null);
   }

@@ -32,5 +32,10 @@ export function estimateCosts(
     heatPumpRangeEur: { low: hp(JAZ_STEPS[Math.max(0, i - 1)]), high: hp(JAZ_STEPS[Math.min(JAZ_STEPS.length - 1, i + 1)]) },
     fuelPriceLabel:
       carrier === "gas" ? "natural gas 11 ct/kWh" : carrier === "oil" ? "heating oil 1.70 €/L (≈ 17 ct/kWh)" : null,
+    fuelKwh,
+    fuelFromBill: b.annual_consumption_kwh != null,
+    usefulHeatKwh: usefulHeat,
+    heatPumpElectricityKwh: usefulHeat / flow.jaz,
+    fuelPriceEurPerKwh: price,
   };
 }
