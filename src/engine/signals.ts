@@ -1,5 +1,5 @@
 import { MODERN_U_VALUE } from "./constants";
-import type { BuildingInput } from "./types";
+import type { BuildingInput, OtherHeatSource } from "./types";
 
 // Deterministic keyword/regex extraction from the free-text fields. Works offline and
 // keeps the engine testable.
@@ -45,11 +45,15 @@ function parseUValues(text: string): UValues | null {
   return u.wall || u.windows ? u : null;
 }
 
+const OTHER_HEAT_TEXT: Record<OtherHeatSource, string> = { wood_stove: "wood stove", solar_thermal: "solar thermal" };
+
 export function extractSignals(b: BuildingInput): Signals {
   const notes = b.building_notes ?? "";
   const radiators = b.radiator_info ?? "";
   const carrier = b.energy_carrier_detail ?? "";
-  const all = `${notes} ${radiators} ${carrier}`;
+  // Structured answers (wizard, chat) read like notes; the full stop keeps a "no" in the notes from negating them.
+  const extra = (b.other_heat_sources ?? []).map((x) => `. ${OTHER_HEAT_TEXT[x]}`).join("");
+  const all = `${notes} ${radiators} ${carrier}${extra}`;
 
   const stove = affirmed(all, /wood stove|tiled stove|fireplace|pellet stove|kaminofen|kachelofen|schwedenofen/i);
   const u = parseUValues(notes);

@@ -89,6 +89,7 @@ export function InputForm({ value: b, sources, assumed, onChange }: Props) {
             <option value="radiators">Radiators</option>
             <option value="underfloor">Underfloor heating</option>
             <option value="mixed">Both</option>
+            <option value="none">No water system (stoves, night storage)</option>
           </select>
         </label>
         <label>

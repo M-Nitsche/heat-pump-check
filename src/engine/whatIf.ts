@@ -20,7 +20,7 @@ export interface Scenario {
 /** Hypothetical changes that make sense for this home, given its current result. */
 export function scenarioOptions(b: BuildingInput, a: Assessment): Scenario[] {
   const out: Scenario[] = [];
-  if (!b.heat_distribution || b.heat_distribution === "underfloor") return out;
+  if (!b.heat_distribution || b.heat_distribution === "underfloor" || b.heat_distribution === "none") return out;
 
   if (b.pipe_system === "single-pipe") {
     out.push({

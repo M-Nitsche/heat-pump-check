@@ -50,6 +50,10 @@ export const MIN_M2_PER_ROOM = 12;
 export const SOLAR_THERMAL_HOT_WATER_SHARE = 0.5;
 /** ours: yearly cost changes below this (€) are not worth showing in what-if scenarios. */
 export const MIN_COST_DELTA_EUR = 10;
+/** Unrenovated houses built before this year get the insulation gate (the challenge's 120–180 W/m² row). */
+export const INSULATION_GATE_YEAR = 1979;
+/** ours: boilers usually last 20–25 years, so from this age a replacement is due anyway. */
+export const BOILER_DUE_YEARS = 20;
 /** Household size assumed when unknown. */
 export const DEFAULT_PERSONS = 2;
 
