@@ -2,7 +2,7 @@ import { assess } from "./assess";
 import { EFFICIENT_FLOW_C, MIN_COST_DELTA_EUR } from "./constants";
 import { radiatorInventory } from "./flow";
 import { extractSignals } from "./signals";
-import type { Assessment, BuildingInput, WhatIf, WhatIfResult } from "./types";
+import type { Assessment, BuildingInput, Check, WhatIf, WhatIfResult } from "./types";
 
 // "What would change the result?" Re-runs the engine on the input with one hypothetical
 // change at a time. Scenarios only set inputs the engine already understands, so every
@@ -64,16 +64,18 @@ export function scenarioOptions(b: BuildingInput, a: Assessment): Scenario[] {
 }
 
 /** Checks that keep a result from green. Mirrors the verdict rule in assess.ts. */
+export function blockingChecks(b: BuildingInput, a: Assessment): Check[] {
+  return a.checks.filter(
+    (c) =>
+      c.status === "warning" ||
+      c.status === "obstacle" ||
+      c.id === "load-unknown" ||
+      (c.id === "flow" && c.status === "unknown" && !b.heat_distribution),
+  );
+}
+
 export function blockers(b: BuildingInput, a: Assessment): string[] {
-  return a.checks
-    .filter(
-      (c) =>
-        c.status === "warning" ||
-        c.status === "obstacle" ||
-        c.id === "load-unknown" ||
-        (c.id === "flow" && c.status === "unknown" && !b.heat_distribution),
-    )
-    .map((c) => c.title);
+  return blockingChecks(b, a).map((c) => c.title);
 }
 
 function outcome(id: string, kind: WhatIf["kind"], title: string, r: Assessment, base: Assessment): WhatIf {

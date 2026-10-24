@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { devBuildings, evalBuildings } from "../data";
 import { assess } from "./assess";
+import { PRICE_HP_ELECTRICITY_EUR_PER_KWH } from "./constants";
 import type { BuildingInput } from "./types";
 
 describe("calibration against reference values", () => {
@@ -128,6 +129,20 @@ describe("next steps and assumed inputs", () => {
   });
   it("doesn't mark entered values as assumed", () => {
     expect(assess({ ...base, flow_temperature_c: 50 }).assumedInputs).toEqual({});
+  });
+});
+
+describe("cost steps shown in the explanation", () => {
+  for (const b of [...devBuildings, ...evalBuildings]) {
+    it(`${b.building_id}: the steps add up to the costs shown`, () => {
+      const c = assess(b).costs!;
+      expect(c.heatPumpElectricityKwh * PRICE_HP_ELECTRICITY_EUR_PER_KWH).toBeCloseTo(c.heatPumpEur, 6);
+      if (c.todayEur != null) expect(c.fuelKwh * c.fuelPriceEurPerKwh!).toBeCloseTo(c.todayEur, 6);
+      expect(c.fuelFromBill).toBe(true);
+    });
+  }
+  it("without a bill, fuel is estimated from the heat load", () => {
+    expect(assess({ ...base, annual_consumption_kwh: null }).costs?.fuelFromBill).toBe(false);
   });
 });
 

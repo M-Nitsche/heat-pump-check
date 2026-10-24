@@ -9,6 +9,7 @@ import { Details } from "./Details";
 import { HouseDiagram } from "./HouseDiagram";
 import { Hero, Kpis, NextStep } from "./Summary";
 import { WhatIfSwitches } from "./WhatIfSwitches";
+import { YourAnswers } from "./YourAnswers";
 
 interface Props {
   title: string;
@@ -41,8 +42,9 @@ export function Report(p: Props) {
           </button>
         </div>
       )}
-      <Hero a={a} sources={p.sources} input={p.input} title={p.title} />
-      <Kpis a={a} />
+      <Hero a={a} input={p.shownInput} title={p.title} hasWhatIf={p.options.length > 0} />
+      <YourAnswers a={p.base} input={p.input} sources={p.sources} onEdit={p.onEdit} />
+      <Kpis a={a} input={p.shownInput} />
       <NextStep
         a={a}
         onMore={() => {

@@ -103,6 +103,15 @@ export interface CostResult {
   heatPumpEur: number;
   heatPumpRangeEur: Range;
   fuelPriceLabel: string | null;
+  // The steps behind the numbers, so the UI can explain them without recomputing.
+  /** Fuel bought per year (kWh): from the bill, or estimated from the heat load when there is no bill. */
+  fuelKwh: number;
+  fuelFromBill: boolean;
+  /** Heat the home actually gets per year (heating + hot water); the heat pump must deliver the same. */
+  usefulHeatKwh: number;
+  /** Heat-pump electricity per year (kWh) at the chosen JAZ. */
+  heatPumpElectricityKwh: number;
+  fuelPriceEurPerKwh: number | null;
 }
 
 export type Verdict = "green" | "yellow" | "red";

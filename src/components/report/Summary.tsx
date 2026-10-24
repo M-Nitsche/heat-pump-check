@@ -1,26 +1,14 @@
+import { useState } from "react";
 import type { Assessment, BuildingInput, Verdict } from "../../engine/types";
-import { isSet, type FieldSource, type Sources } from "../../lib/sources";
 import { eur, kw } from "../ui";
+import { KpiExplainer, VerdictExplainer, type Kpi } from "./Explain";
 
 const VERDICT_LABEL: Record<Verdict, string> = { green: "Likely suitable", yellow: "Check first", red: "Not ready as is" };
 const CONFIDENCE_LEVEL = { low: 1, medium: 2, high: 3 } as const;
-const SOURCE_SUMMARY: Record<FieldSource, string> = { bill: "from your bill", photo: "from photos", you: "from you", example: "example data" };
 
-/** "Based on 3 values from your bill · 5 from you · 1 estimated by us". */
-function basedOn(a: Assessment, sources: Sources, input: BuildingInput): string | null {
-  const counts = new Map<string, number>();
-  const add = (label: string) => counts.set(label, (counts.get(label) ?? 0) + 1);
-  for (const src of ["bill", "photo", "you", "example"] as FieldSource[]) {
-    for (const [k, v] of Object.entries(sources)) if (v === src && isSet(input[k as keyof BuildingInput])) add(SOURCE_SUMMARY[src]);
-  }
-  for (const x of Object.values(a.assumedInputs)) add(`${x!.kind} by us`);
-  if (!counts.size) return null;
-  return `Based on ${[...counts].map(([label, n]) => `${n} ${label}`).join(" · ")}`;
-}
-
-export function Hero({ a, sources, input, title }: { a: Assessment; sources: Sources; input: BuildingInput; title: string }) {
+export function Hero({ a, input, title, hasWhatIf }: { a: Assessment; input: BuildingInput; title: string; hasWhatIf: boolean }) {
+  const [open, setOpen] = useState(false);
   const level = CONFIDENCE_LEVEL[a.confidence];
-  const based = basedOn(a, sources, input);
   return (
     <section className={`hero ${a.verdict}`}>
       <div className="light" aria-hidden>
@@ -28,7 +16,7 @@ export function Hero({ a, sources, input, title }: { a: Assessment; sources: Sou
           <i key={c} className={a.verdict === c ? `on ${c}` : ""} />
         ))}
       </div>
-      <div>
+      <div className="hero-body">
         <div className="kicker plain">{title}</div>
         <h2>{VERDICT_LABEL[a.verdict]}</h2>
         <p>{a.headline}</p>
@@ -40,36 +28,61 @@ export function Hero({ a, sources, input, title }: { a: Assessment; sources: Sou
             ))}
           </span>{" "}
           {a.confidence}
-          {based && ` · ${based}`}
         </p>
+        <button type="button" className="explain-toggle" aria-expanded={open} aria-controls="verdict-explain" onClick={() => setOpen(!open)}>
+          {open ? "Hide the explanation" : "How did we decide?"}
+        </button>
+        {open && (
+          <div id="verdict-explain">
+            <VerdictExplainer a={a} input={input} hasWhatIf={hasWhatIf} />
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-export function Kpis({ a }: { a: Assessment }) {
+export function Kpis({ a, input }: { a: Assessment; input: BuildingInput }) {
+  const [open, setOpen] = useState<Kpi | null>(null);
   const { heatLoad: L, costs: c } = a;
   const save = c && c.todayEur != null ? { low: c.todayEur - c.heatPumpRangeEur.high, high: c.todayEur - c.heatPumpRangeEur.low } : null;
+  const tile = (which: Kpi, label: string, value: string, sub: string, valueClass = "") => (
+    <button
+      type="button"
+      className={`kpi${open === which ? " open" : ""}`}
+      aria-expanded={open === which}
+      aria-controls="kpi-explain"
+      onClick={() => setOpen(open === which ? null : which)}
+    >
+      <span className="small muted">{label}</span>
+      <span className={`v${valueClass}`}>{value}</span>
+      <span className="small muted">{sub}</span>
+      <span className="how">{open === which ? "Hide ▴" : "How? ▾"}</span>
+    </button>
+  );
   return (
-    <div className="kpis">
-      <div className="kpi">
-        <div className="small muted">Heat pump size</div>
-        <div className="v">{L.best != null ? kw(L.best) : "unknown"}</div>
-        <div className="small muted">{L.range ? `range ${L.range.low.toFixed(0)}–${L.range.high.toFixed(0)} kW` : "add your bill"}</div>
+    <>
+      <div className="kpis">
+        {tile("size", "Heat pump size", L.best != null ? kw(L.best) : "unknown", L.range ? `range ${L.range.low.toFixed(0)}–${L.range.high.toFixed(0)} kW` : "add your bill")}
+        {tile("costs", "Running costs", c ? eur(c.heatPumpEur) : "n/a", c?.todayEur != null ? `per year · today ${eur(c.todayEur)}` : "per year")}
+        {tile(
+          "savings",
+          "You could save",
+          save ? (save.low > 0 ? `${eur(save.low)}+` : save.high > 0 ? `up to ${eur(save.high)}` : "none") : "n/a",
+          save ? (save.low > 0 ? `up to ${eur(save.high)} per year` : "per year") : "no comparison price",
+          save && save.high > 0 ? " save" : "",
+        )}
+        {/* Inside the grid: CSS places it under the row on wide screens, right under its tile on phones. */}
+        {open && (
+          <section className={`card kpi-explain for-${open}`} id="kpi-explain">
+            <KpiExplainer which={open} a={a} input={input} />
+            <button type="button" className="link small" onClick={() => setOpen(null)}>
+              Close
+            </button>
+          </section>
+        )}
       </div>
-      <div className="kpi">
-        <div className="small muted">Running costs</div>
-        <div className="v">{c ? eur(c.heatPumpEur) : "n/a"}</div>
-        <div className="small muted">{c?.todayEur != null ? `per year · today ${eur(c.todayEur)}` : "per year"}</div>
-      </div>
-      <div className="kpi">
-        <div className="small muted">You could save</div>
-        <div className={`v${save && save.high > 0 ? " save" : ""}`}>
-          {save ? (save.low > 0 ? `${eur(save.low)}+` : save.high > 0 ? `up to ${eur(save.high)}` : "none") : "n/a"}
-        </div>
-        <div className="small muted">{save ? (save.low > 0 ? `up to ${eur(save.high)} per year` : "per year") : "no comparison price"}</div>
-      </div>
-    </div>
+    </>
   );
 }
 
