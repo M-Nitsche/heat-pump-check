@@ -68,6 +68,14 @@ describe("upfront investment (German market)", () => {
     expect(inv({ ...base, heat_distribution: "none" }).notIncluded.join(" ")).toContain("no water-based heating");
   });
 
+  it("describes the income bonus as KfW does: tiers, a one-time child supplement, 80 % for low incomes", () => {
+    const text = inv(base).subsidies.find((s) => s.id === "income")!.condition;
+    expect(text).toContain("+40 % up to 30,000 €");
+    expect(text).toContain("+10 % up to 50,000 €");
+    expect(text).toContain("once, not per child");
+    expect(text).toContain("80 % up to 30,000 € (40,000 € with a child)");
+  });
+
   it("payback only when the heat pump is cheaper to run", () => {
     expect(inv({ ...base, energy_carrier: "oil" }).paybackYears).not.toBeNull();
     expect(inv({ ...base, energy_carrier: "district" }).paybackYears).toBeNull();

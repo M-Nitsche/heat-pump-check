@@ -47,6 +47,21 @@ function climateBonusApplies(b: BuildingInput): Pick<SubsidyScenario, "applies" 
   }
 }
 
+const thousands = (eur: number) => `${(eur / 1000).toLocaleString("en")},000 €`;
+const pct = (rate: number) => `${Math.round(rate * 100)} %`;
+
+/** KfW's income tiers in plain words, built from the constants so text and numbers can't drift apart. */
+export function incomeBonusCondition(): string {
+  const k = KFW_458;
+  const tiers = k.incomeBonus.map((t) => `+${pct(t.rate)} up to ${thousands(t.upToEur)}`).join(", ");
+  return (
+    `For owner-occupiers (main home), by taxable household income: ${tiers}. ` +
+    `With a child under 18, each limit is ${thousands(k.childSupplementEur)} higher (once, not per child). ` +
+    `Up to ${pct(k.maxRate)} in total; ${pct(k.maxRateLowIncome)} up to ${thousands(k.lowIncomeCapUpToEur)} ` +
+    `(${thousands(k.lowIncomeCapUpToEur + k.childSupplementEur)} with a child).`
+  );
+}
+
 export function estimateInvestment(
   b: BuildingInput,
   load: HeatLoadResult,
@@ -122,7 +137,7 @@ export function estimateInvestment(
       rate: KFW_458.maxRate,
       grantEur: grant(KFW_458.maxRate),
       applies: "maybe",
-      condition: `For owner-occupiers with a taxable household income up to 50,000 € (+10,000 € per child). Up to ${KFW_458.maxRate * 100} % in total, ${KFW_458.maxRateLowIncome * 100} % up to 30,000 €.`,
+      condition: incomeBonusCondition(),
     },
   ];
 

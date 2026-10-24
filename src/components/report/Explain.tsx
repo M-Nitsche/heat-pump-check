@@ -1,4 +1,4 @@
-import { EFFICIENT_FLOW_C, FULL_LOAD_HOURS, HOT_WATER_KWH_PER_PERSON, JAZ, KFW_458, PRICE_HP_ELECTRICITY_EUR_PER_KWH } from "../../engine/constants";
+import { EFFICIENT_FLOW_C, FULL_LOAD_HOURS, HOT_WATER_KWH_PER_PERSON, JAZ, KFW_358, KFW_458, PRICE_HP_ELECTRICITY_EUR_PER_KWH } from "../../engine/constants";
 import type { Assessment, BuildingInput, Verdict } from "../../engine/types";
 import { blockingChecks } from "../../engine/whatIf";
 import { eur, Icon, kw, STATUS_ICON } from "../ui";
@@ -331,6 +331,11 @@ function InvestmentText({ a, input }: { a: Assessment; input: BuildingInput }) {
         The grant covers at most {eur(KFW_458.eligibleCostCapEur)} of costs (until {KFW_458.capValidUntil}; the cap then falls every half
         year), and only while funds last. Apply to KfW before the work starts; your contract with the installer should depend on the grant.
         A lower base grant for heat pumps made outside the EU is planned for 2027.
+      </p>
+      <p>
+        <b>Paying the rest.</b> If you live in the house and your taxable household income is up to {eur(KFW_358.incomeLimitEur)}, KfW lends
+        you the rest at a reduced interest rate (loan 358, up to {eur(KFW_358.maxLoanPerUnitEur)} per home). You can apply once the grant is
+        approved.
       </p>
 
       <h4>When it pays back</h4>

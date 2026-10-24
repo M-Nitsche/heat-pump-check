@@ -123,14 +123,32 @@ export const RADIATORS_TO_REPLACE: Record<"55to60" | "gt60", EurRange> = { "55to
 export const MARKET_TOTAL_EUR = { low: 21099, high: 54168, mean: 36400 };
 
 /** KfW 458 (kfw.de, rules from 21 Jul 2026). The cost cap applies until 31 Jan 2027, then falls by 750 € every half year. */
+/**
+ * KfW 358 "Ergänzungskredit Plus" (kfw.de, Merkblatt valid from 24 Sep 2026): loan for the rest of the cost with an
+ * extra interest discount for owner-occupiers with a taxable household income up to 90,000 €; up to 120,000 € per
+ * unit; only once a grant (458) is approved.
+ */
+export const KFW_358 = { incomeLimitEur: 90000, maxLoanPerUnitEur: 120000 } as const;
+
 export const KFW_458 = {
   eligibleCostCapEur: 28000,
   capValidUntil: "31 Jan 2027",
   baseRate: 0.3,
   /** Replacing a working oil, coal, night-storage or gas single-flat (Etagen-) heating, or a gas heating ≥ 20 years old. */
   climateSpeedBonus: 0.16,
-  /** Owner-occupiers by taxable household income: ≤ 30,000 € 40 %, ≤ 40,000 € 30 %, ≤ 50,000 € 10 %. */
+  /**
+   * Income bonus for owner-occupiers (main home), by taxable household income averaged over the 2nd and 3rd year
+   * before applying. With a child under 18 every limit is 10,000 € higher, once (not per child).
+   */
+  incomeBonus: [
+    { upToEur: 30000, rate: 0.4 },
+    { upToEur: 40000, rate: 0.3 },
+    { upToEur: 50000, rate: 0.1 },
+  ],
+  childSupplementEur: 10000,
   incomeBonusMax: 0.4,
+  /** The 80 % cap applies up to this income (plus the child supplement); above it 70 %. */
+  lowIncomeCapUpToEur: 30000,
   maxRate: 0.7,
   maxRateLowIncome: 0.8,
 } as const;
