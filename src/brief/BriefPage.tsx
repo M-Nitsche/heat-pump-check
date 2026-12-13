@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { renderSVG } from "uqr";
-import logo from "../assets/logo.webp";
 import { ANSWERS, show } from "../components/report/Details";
 import { SourceBadge } from "../components/SourceBadge";
 import { eur, Icon, kw, Pill } from "../components/ui";
@@ -80,12 +79,11 @@ export default function BriefPage() {
 
       <article className="brief-sheet">
         <header className="brief-head">
-          <img src={logo} alt="" width={690} height={409} />
           <div>
             <h1>Installer brief</h1>
             <p className="muted">
-              Heat Pump Ready? first check{made && ` · ${made}`}
-              {payload.place?.area && ` · ${payload.place.street ?? payload.place.area}`}
+              Heat Pump Ready? first check{made && `, ${made}`}
+              {payload.place?.area && `, ${payload.place.street ?? payload.place.area}`}
             </p>
           </div>
         </header>
@@ -117,7 +115,7 @@ export default function BriefPage() {
           <div>
             <span className="muted small">Running costs per year</span>
             <b>{costs ? eur(costs.heatPumpEur) : "n/a"}</b>
-            <span className="small">{costs?.todayEur != null ? `today ${eur(costs.todayEur)}` : "challenge prices"}</span>
+            <span className="small">{costs?.todayEur != null ? `today ${eur(costs.todayEur)}` : "fixed prices"}</span>
           </div>
         </section>
 
@@ -137,7 +135,7 @@ export default function BriefPage() {
               {open.map((c) => (
                 <li key={c.id} className={`open-${c.status}`}>
                   <b>{c.title}</b>
-                  {c.action && <span> · {c.action}</span>}
+                  {c.action && <span> {c.action}</span>}
                 </li>
               ))}
             </ul>
@@ -171,7 +169,7 @@ export default function BriefPage() {
           <div className="qr" role="img" aria-label="QR code that opens this brief" dangerouslySetInnerHTML={{ __html: qr }} />
           <p className="small muted">
             Scan to open this brief on a phone. It's built from the homeowner's answers in the link itself; nothing is stored on a server. Numbers
-            use the challenge's fixed prices and rules of thumb; the exact heat load, electrical capacity and the outdoor unit's place are
+            use the hackathon challenge's fixed prices and rules of thumb; the exact heat load, electrical capacity and the outdoor unit's place are
             checked on site.
           </p>
         </footer>

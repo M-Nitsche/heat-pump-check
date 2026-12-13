@@ -103,7 +103,7 @@ export function CostBars({ a, carrier }: { a: Assessment; carrier: EnergyCarrier
       <div ref={ref}>
         <p className="muted">
           {a.flow.jaz == null
-            ? "No running costs: above 60 °C flow temperature the challenge gives no efficiency value, and we don't guess."
+            ? "No running costs: above 60 °C flow temperature the hackathon challenge gave no efficiency value, and we don't guess."
             : "Add your yearly consumption or the floor area and year to see running costs."}
         </p>
       </div>
@@ -147,7 +147,7 @@ export function CostBars({ a, carrier }: { a: Assessment; carrier: EnergyCarrier
           </text>
         </g>
       </svg>
-      <p className="chart-note">Same heat as today, incl. hot water. Fixed challenge prices: electricity {Math.round(PRICE_HP_ELECTRICITY_EUR_PER_KWH * 100)} ct/kWh, {c.fuelPriceLabel ?? "no comparison price for this fuel"}.</p>
+      <p className="chart-note">Same heat as today, incl. hot water. Fixed prices from the hackathon challenge: electricity {Math.round(PRICE_HP_ELECTRICITY_EUR_PER_KWH * 100)} ct/kWh, {c.fuelPriceLabel ?? "no comparison price for this fuel"}.</p>
     </div>
   );
 }

@@ -2,9 +2,10 @@ import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-serve
 import { AGENT_NAME, DEV_AGENT_NAME, MAX_SESSION_MINUTES } from "../shared/voice";
 import { isLocal } from "./http";
 
-// LiveKit room tokens for the chat and voice agent. Every spoken minute
-// costs OpenAI money, so put this behind a login before you deploy it. The token dispatches the
-// agent by name, so a hosted agent and a local `npm run voice` never pick up each other's rooms.
+// LiveKit room tokens for the chat and voice agent. Every spoken minute costs OpenAI money and
+// nothing here limits who may ask for a token, so put /api/voice behind a login before you deploy
+// it. The token dispatches the agent by name, so a hosted agent and a local `npm run voice` never
+// pick up each other's rooms.
 
 export interface VoiceEnv {
   LIVEKIT_URL?: string;

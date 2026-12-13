@@ -38,7 +38,7 @@ export function StepAddress(props: StepProps & { address: Place | null; onAddres
   }
 
   return (
-    <StepFrame step="address" title="Where is your home?" intro="We install around Munich and Hamburg so far. Anywhere else, you can still do the check." go={props.go}>
+    <StepFrame step="address" title="Where is your home?" intro="The example service area is around Munich and Hamburg. Anywhere else, you can still do the check." go={props.go}>
       <AddressSearch value={address} onSelect={choose} />
       <div className="map-frame">
         <Suspense fallback={<div className="map" aria-hidden />}>
@@ -61,7 +61,7 @@ export function AreaNote({ address, compact }: { address: Place; compact?: boole
       <div className={`read area-note${compact ? " compact" : ""}`}>
         <Icon name="check" />
         <div>
-          <b>We install in the {area.name} area.</b> <span className={compact ? "muted" : "small muted label"}>{address.label}</span>
+          <b>Inside the {area.name} service area.</b> <span className={compact ? "muted" : "small muted label"}>{address.label}</span>
         </div>
       </div>
     );
@@ -71,10 +71,10 @@ export function AreaNote({ address, compact }: { address: Place; compact?: boole
     <div className={`read warn area-note${compact ? " compact" : ""}`}>
       <Icon name="pin" />
       <div>
-        <b>{compact ? `Future request for ${where}.` : `We don't install in ${where} yet.`}</b>{" "}
+        <b>{`${where[0].toUpperCase()}${where.slice(1)} is outside the service area.`}</b>{" "}
         {compact
-          ? "Installations are only offered around Munich and Hamburg so far. Your result stays valid for later."
-          : "We're starting in Munich and Hamburg. You can still finish the check: we mark it as a future request."}
+          ? "In this prototype the area is Munich and Hamburg. It doesn't change the result."
+          : "In this prototype the area is Munich and Hamburg. You can still finish the check, it works the same everywhere."}
       </div>
     </div>
   );

@@ -14,7 +14,8 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const repo = join(here, "..");
 const docker = process.argv.includes("--docker");
 
-const PACKAGE = ["package.json", "package-lock.json", ".npmrc", "Dockerfile", "livekit.toml"];
+// livekit.toml names your LiveKit project and agent. `lk agent create` writes it, git ignores it.
+const PACKAGE = ["package.json", "package-lock.json", ".npmrc", "Dockerfile", ...(docker ? [] : ["livekit.toml"])];
 const AGENT = ["agent.ts", "env.ts"];
 const SHARED = ["src/chat/toolSpecs.ts", "src/chat/instructions.ts", "src/shared/voice.ts"];
 
@@ -33,6 +34,10 @@ const vars = { ...devVars(), ...process.env };
 const missing = ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "OPENAI_API_KEY"].filter((k) => !vars[k]);
 if (!docker && missing.length) {
   console.error(`Missing in .dev.vars: ${missing.join(", ")}`);
+  process.exit(1);
+}
+if (!docker && !existsSync(join(here, "livekit.toml"))) {
+  console.error("voice-agent/livekit.toml is missing. Create your own agent once with `lk agent create` in voice-agent/.");
   process.exit(1);
 }
 

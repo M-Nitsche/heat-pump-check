@@ -3,3 +3,8 @@
 # OPENAI_API_KEY=
 # ANTHROPIC_API_KEY=
 # Optional: OPENAI_MODEL (default gpt-6-astra); AI_PROVIDER=openai|anthropic when both keys are set.
+
+# Only for "Talk it through" on LiveKit Cloud. Without these, localhost uses `livekit-server --dev`.
+# LIVEKIT_URL=
+# LIVEKIT_API_KEY=
+# LIVEKIT_API_SECRET=

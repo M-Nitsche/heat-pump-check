@@ -102,8 +102,7 @@ export function RadiatorUpload(props: {
                     {p.r.radiator_type === "unknown" ? "Radiator, type unclear" : `Type ${p.r.radiator_type}`}
                     {usableSize(p.r) ? `, about ${p.r.estimated_height_mm} × ${p.r.estimated_length_mm} mm` : ""}
                     <span className="small muted">
-                      {" "}
-                      · {p.count} radiator{p.count > 1 ? "s" : ""} like this
+                      , {p.count} radiator{p.count > 1 ? "s" : ""} like this
                     </span>
                   </span>
                 </li>

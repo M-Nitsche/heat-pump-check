@@ -6,6 +6,10 @@ dist/
 .env*
 !.env.example
 .DS_Store
-# Personal test photos/bills stay out of git 
+# Personal test photos/bills stay out of git
 data/private/
 .claude/
+# Written by `lk agent create`: names your LiveKit project
+voice-agent/livekit.toml
+*.tsbuildinfo
+__pycache__/

@@ -1,5 +1,6 @@
-// Every number the engine decides with. "challenge" = a rule of thumb or fixed price the
-// hackathon challenge by nuuEnergy gave to all teams; "ours" = our own assumption, shown in the UI's assumptions list.
+// Every number the engine decides with, and where it comes from.
+// "challenge" = a rule of thumb or fixed price given to all teams by the hackathon challenge (set by nuuEnergy).
+// "ours" = our own assumption. The app lists both with each result.
 
 /** challenge: share of gas/oil that ends up as heat in an old boiler. ours: 1.0 for district/electric. */
 export const USEFUL_HEAT_FACTOR = { gas: 0.88, oil: 0.88, district: 1, electric: 1 } as const;
@@ -32,7 +33,7 @@ export const AREA_BANDS = {
 } as const;
 export type AreaBandKey = keyof typeof AREA_BANDS;
 
-// ours, tuned on three real example buildings (not included):
+// ours, tuned during the hackathon on three example buildings that are not part of this repository:
 /** Owner-stated U-values at or below these count as a modern envelope (W/(m²K)). */
 export const MODERN_U_VALUE = { wall: 0.35, windows: 1.4 };
 /** Below this, consumption can't be a full year of heating for a non-passive house. */
@@ -122,7 +123,6 @@ export const RADIATORS_TO_REPLACE: Record<"55to60" | "gt60", EurRange> = { "55to
 /** VZ RLP 2025/26: 160 real offers ranged 21,099–54,168 €, mean about 36,400 €. Shown as a cross-check. */
 export const MARKET_TOTAL_EUR = { low: 21099, high: 54168, mean: 36400 };
 
-/** KfW 458 (kfw.de, rules from 21 Jul 2026). The cost cap applies until 31 Jan 2027, then falls by 750 € every half year. */
 /**
  * KfW 358 "Ergänzungskredit Plus" (kfw.de, Merkblatt valid from 24 Sep 2026): loan for the rest of the cost with an
  * extra interest discount for owner-occupiers with a taxable household income up to 90,000 €; up to 120,000 € per
@@ -130,6 +130,7 @@ export const MARKET_TOTAL_EUR = { low: 21099, high: 54168, mean: 36400 };
  */
 export const KFW_358 = { incomeLimitEur: 90000, maxLoanPerUnitEur: 120000 } as const;
 
+/** KfW 458 (kfw.de, rules from 21 Jul 2026). The cost cap applies until 31 Jan 2027, then falls by 750 € every half year. */
 export const KFW_458 = {
   eligibleCostCapEur: 28000,
   capValidUntil: "31 Jan 2027",

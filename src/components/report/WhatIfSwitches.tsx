@@ -30,7 +30,7 @@ export function WhatIfSwitches({ options, active, onToggle, outcomes, base }: Pr
                 {o.detail}
                 {w && !on && (
                   <>
-                    {" · "}
+                    {", "}
                     {w.verdict !== base.verdict ? (
                       <>
                         turns <Pill v={w.verdict} />

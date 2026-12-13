@@ -298,7 +298,7 @@ function distributionChecks(b: BuildingInput, flow: FlowResult, s: Signals): Che
       id: "flow",
       status: "obstacle",
       title: "Radiators need more than 60 °C",
-      detail: `${flow.reason}. A heat pump would run inefficiently, and the challenge gives no efficiency value for it, so we show no running costs. This is fixable: larger radiators in the critical rooms or better insulation.`,
+      detail: `${flow.reason}. A heat pump would run inefficiently, and the hackathon challenge gave no efficiency value for it, so we show no running costs. This is fixable: larger radiators in the critical rooms or better insulation.`,
       technician: true,
       action: ACTION.coldRooms,
     });
@@ -392,7 +392,7 @@ function contextChecks(b: BuildingInput, s: Signals, ignored: string[]): Check[]
       id: "lpg",
       status: "info",
       title: "LPG priced like natural gas",
-      detail: "The challenge fixes 11 ct/kWh for gas. Real LPG is usually more expensive, so the savings shown are on the low side.",
+      detail: "The hackathon challenge fixed 11 ct/kWh for gas. Real LPG is usually more expensive, so the savings shown are on the low side.",
     });
   }
   if (b.boiler_age_years != null && b.boiler_age_years >= BOILER_DUE_YEARS) {
@@ -545,21 +545,21 @@ export function assess(raw: BuildingInput): Assessment {
     {
       label: "Useful heat per kWh of fuel",
       value: `${usefulHeatFactor}`,
-      source: usefulHeatFactor === 1 ? "our assumption (no boiler losses for district/electric)" : "challenge rules of thumb (old boiler)",
+      source: usefulHeatFactor === 1 ? "our assumption (no boiler losses for district/electric)" : "hackathon challenge, rules of thumb (old boiler)",
     },
-    { label: "Full-load hours", value: `${FULL_LOAD_HOURS} h/yr`, source: "challenge rules of thumb" },
+    { label: "Full-load hours", value: `${FULL_LOAD_HOURS} h/yr`, source: "hackathon challenge, rules of thumb" },
     {
       label: "Hot water",
       value: `${HOT_WATER_KWH_PER_PERSON} kWh/person/yr × ${b.persons_in_household ?? `${DEFAULT_PERSONS} (assumed)`}${s.solarThermal ? `, −${SOLAR_THERMAL_HOT_WATER_SHARE * 100} % for solar thermal` : ""} = ${Math.round(hw)} kWh`,
-      source: s.solarThermal || b.persons_in_household == null ? "challenge rules of thumb + our assumption" : "challenge rules of thumb",
+      source: s.solarThermal || b.persons_in_household == null ? "hackathon challenge, rules of thumb + our assumption" : "hackathon challenge, rules of thumb",
     },
     {
       label: "Heat pump efficiency (JAZ)",
       value: flow.jaz != null ? `${flow.jaz} (${flow.reason})` : `none above 60 °C (${flow.reason})`,
-      source: "challenge fixed values",
+      source: "hackathon challenge, fixed values",
     },
-    { label: "Heat pump electricity", value: `${PRICE_HP_ELECTRICITY_EUR_PER_KWH * 100} ct/kWh`, source: "challenge fixed prices" },
-    { label: "Radiator output at 55 °C", value: `${RADIATOR_OUTPUT_FACTOR_55C * 100} % of rated output`, source: "challenge rules of thumb" },
+    { label: "Heat pump electricity", value: `${PRICE_HP_ELECTRICITY_EUR_PER_KWH * 100} ct/kWh`, source: "hackathon challenge, fixed prices" },
+    { label: "Radiator output at 55 °C", value: `${RADIATOR_OUTPUT_FACTOR_55C * 100} % of rated output`, source: "hackathon challenge, rules of thumb" },
     {
       label: "Radiators without photos",
       value: `≤ ${RADIATORS_OK_W_PER_M2} W/m² → ≤ 55 °C likely; up to ${RADIATORS_HOT_W_PER_M2} W/m² → 55–60 °C; above → upgrades likely`,
@@ -600,12 +600,12 @@ export function assess(raw: BuildingInput): Assessment {
       },
     );
   }
-  if (costs?.fuelPriceLabel) assumptions.push({ label: "Fuel price today", value: costs.fuelPriceLabel, source: "challenge fixed prices" });
+  if (costs?.fuelPriceLabel) assumptions.push({ label: "Fuel price today", value: costs.fuelPriceLabel, source: "hackathon challenge, fixed prices" });
   if (checks.some((c) => c.id === "insulation-gate")) {
     assumptions.push({
       label: "Insulation gate",
       value: `built before ${INSULATION_GATE_YEAR} and not renovated → insulating first is likely worth it`,
-      source: "challenge rules of thumb (120–180 W/m² row) + our screening questionnaire",
+      source: "hackathon challenge, rules of thumb (120–180 W/m² row) + our screening questionnaire",
     });
   }
   if (b.boiler_age_years != null) {
@@ -615,7 +615,7 @@ export function assess(raw: BuildingInput): Assessment {
     assumptions.push({
       label: "Typical heat load for this building",
       value: `${heatLoad.area.wPerM2.low}–${heatLoad.area.wPerM2.high} W/m² (${heatLoad.area.band}, ${heatLoad.area.bandReason})`,
-      source: "challenge rules of thumb",
+      source: "hackathon challenge, rules of thumb",
     });
   }
 

@@ -9,7 +9,6 @@
 .brief-sheet p { margin: 2px 0; }
 .brief-sheet .small { font-size: 12px; }
 .brief-head { display: flex; gap: 14px; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-.brief-head img { width: 64px; height: auto; }
 .brief-verdict { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius); }
 .brief-verdict.v-green { background: var(--green-bg); }
 .brief-verdict.v-yellow { background: var(--yellow-bg); }
@@ -43,7 +42,6 @@
   .brief-sheet section, .brief-foot { break-inside: avoid; }
   .brief-sheet { gap: 8px; }
   .brief-head { padding-bottom: 6px; }
-  .brief-head img { width: 48px; }
   .brief-verdict { padding: 6px 10px; }
   .brief-kpis > div { padding: 5px 8px; }
   .brief-kpis b { font-size: 15px; }

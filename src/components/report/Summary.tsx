@@ -65,7 +65,7 @@ export function Kpis({ a, input }: { a: Assessment; input: BuildingInput }) {
     <>
       <div className="kpis">
         {tile("size", "Heat pump size", L.best != null ? kw(L.best) : "unknown", L.range ? `range ${L.range.low.toFixed(0)}–${L.range.high.toFixed(0)} kW` : "add your bill")}
-        {tile("costs", "Running costs", c ? eur(c.heatPumpEur) : "n/a", c?.todayEur != null ? `per year · today ${eur(c.todayEur)}` : "per year")}
+        {tile("costs", "Running costs", c ? eur(c.heatPumpEur) : "n/a", c?.todayEur != null ? `per year, today ${eur(c.todayEur)}` : "per year")}
         {tile(
           "savings",
           "You could save",

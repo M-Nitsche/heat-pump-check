@@ -4,7 +4,7 @@ import { structured, type AiEnv } from "../../src/server/ai";
 import { isSameOrigin, json, readJson } from "../../src/server/http";
 import { takeAiCall, type LimitEnv } from "../../src/server/limits";
 
-// POST /api/analyze — reads one bill, radiator photo or outdoor photo into structured JSON.
+// POST /api/analyze reads one bill, radiator photo or outdoor photo into structured JSON.
 // The rules engine (src/engine) turns that into numbers; the model never computes the verdict.
 
 /** JSON envelope around the base64 payload. */

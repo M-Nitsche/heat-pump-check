@@ -68,7 +68,7 @@ table, .kpi .v, .chart { font-variant-numeric: tabular-nums; }
 /* Line icons: one stroke weight, round caps, colour from the text. */
 .ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Base controls . */
+/* Base controls */
 input, select, textarea, button {
   font: inherit; color: inherit; background: var(--panel);
   border: 1px solid var(--field); border-radius: 6px; padding: 7px 11px;
@@ -87,21 +87,20 @@ button.link, .link { background: none; color: var(--link); padding: 0; font-weig
 .top-inner, .inner { max-width: 1160px; margin: 0 auto; padding-inline: 24px; }
 .top-inner { padding-block: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 14px; background: none; color: var(--ink); padding: 4px 0; border-radius: 4px; }
-.brand img { height: 32px; width: auto; display: block; }
-.brand .sep { width: 1px; height: 24px; background: var(--border); }
 .brand .name { font-family: var(--display); font-weight: 700; font-size: 17px; }
-.examples { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.chip { border: 1px solid var(--field); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 3px 10px; font-size: 13px; font-weight: 600;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
-.chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.examples { display: flex; gap: 10px; align-items: center; }
+.examples select { padding: 5px 8px; font-size: 14px; }
 
 .app { width: 100%; max-width: 800px; margin: 0 auto; padding: 48px 24px 112px; flex: 1; }
 .full { flex: 1; padding-bottom: 112px; }
 
 footer { border-top: 1px solid var(--border); }
 .foot-inner { max-width: 1160px; margin: 0 auto; padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
-.foot-inner img { height: 22px; width: auto; display: block; }
 .foot-links { display: flex; gap: 22px; flex-wrap: wrap; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; color: #fff; }
+.pill-green { background: var(--green); }
+.pill-yellow { background: var(--lamp-yellow); color: var(--ink); }
+.pill-red { background: var(--red); }
 .foot-links .link { color: var(--muted); text-decoration-color: transparent; transition: color 150ms ease, text-decoration-color 150ms ease; }
 
 /* Sections: separated by hairlines, not boxed. */
@@ -128,7 +127,7 @@ footer { border-top: 1px solid var(--border); }
   background: linear-gradient(90deg, rgba(6, 22, 26, 0.7) 0, rgba(6, 22, 26, 0.35) 40%, rgba(6, 22, 26, 0) 60%); }
 .intro-hero .inner { min-height: min(80vh, 760px); display: flex; flex-direction: column; justify-content: flex-end; padding-block: 140px 80px; }
 .intro-hero h1 { color: #fff; max-width: 9.5em; font-size: clamp(42px, 5.6vw, 76px); }
-.intro-hero h1 .u { text-decoration: underline; text-decoration-color: var(--aqua); text-decoration-thickness: 4px; text-underline-offset: 10px; }
+.intro-hero h1 .u { text-decoration: underline; text-decoration-color: var(--aqua); text-decoration-thickness: 4px; text-underline-offset: 10px; text-decoration-skip-ink: none; }
 .intro-hero .lead { font-size: 19px; line-height: 1.6; max-width: 26em; margin: 0; color: rgba(255, 255, 255, 0.84); }
 .intro-hero .row { margin-top: 36px; gap: 12px; }
 .reassure { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 0; margin: 28px 0 0; font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, 0.84); }
@@ -331,22 +330,13 @@ details.acc:last-of-type { border-bottom: 1px solid var(--border); }
 details.acc summary { list-style: none; padding: 20px 0; font-family: var(--display); font-weight: 700; font-size: 17px; display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; }
 details.acc summary::-webkit-details-marker { display: none; }
 details.acc summary::after { content: ""; flex: none; width: 18px; height: 18px; transition: transform 200ms var(--ease-out);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f1821' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2310272c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
 details.acc[open] summary::after { transform: rotate(90deg); }
 details.acc .body { padding: 0 0 24px; }
 details.acc ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
 th { font-weight: 600; width: 38%; }
-.calibration th { width: auto; }
-.pill { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; color: #fff; }
-.pill-green { background: var(--green); }
-.pill-yellow { background: var(--lamp-yellow); color: var(--ink); }
-.pill-red { background: var(--red); }
-.mark { display: inline-grid; vertical-align: -4px; }
-.mark .ico { width: 18px; height: 18px; stroke-width: 2.4; }
-.mark.hit { color: var(--green); }
-.mark.miss { color: var(--red); }
 
 /* Answers drawer with the full form */
 .drawer-bg { position: fixed; inset: 0; z-index: 9; background: rgba(16, 39, 44, 0.4); opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
@@ -376,12 +366,12 @@ th { font-weight: 600; width: 38%; }
 /* Questionnaire sections in the guided flow (rendered from src/questions/tree.ts) */
 .q-section { border-top: 1px solid var(--border); margin-top: 36px; }
 .q-section:first-of-type { margin-top: 28px; }
-.q-section h3 { margin: 24px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.q-section h3 { margin: 24px 0 0; font-size: 15px; font-weight: 700; }
 .q .row.tight { margin-top: 0; gap: 8px; }
 .num { display: inline-flex; align-items: center; gap: 8px; }
 .q .num input { width: 140px; }
 
-/* Address step: search, the map with the service areas, and whether we install there */
+/* Address step: search, the map with the service areas, and whether the home lies inside one */
 .addr { margin-top: 32px; }
 .addr-box { position: relative; margin-bottom: 8px; }
 .addr-box > .ico { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
@@ -463,7 +453,7 @@ th { font-weight: 600; width: 38%; }
 .live-result b { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.1; display: block; margin: 2px 0; }
 .light.mini { gap: 4px; padding: 5px; border-radius: 18px; margin-top: 0; }
 .light.mini i { width: 16px; height: 16px; }
-.live-section h4 { margin: 24px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.live-section h4 { margin: 24px 0 6px; font-size: 14px; font-weight: 700; }
 .live-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 7px 0; border-top: 1px solid var(--border); }
 .live-row > span:last-child { text-align: right; font-weight: 600; color: var(--ink); }
 .live-row.open > span:last-child { color: var(--muted); font-weight: 400; }
@@ -488,7 +478,7 @@ th { font-weight: 600; width: 38%; }
   .btn.on-dark:hover { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px #fff; }
   button.link:hover, .link:hover { text-decoration-thickness: 2px; }
   .foot-links .link:hover { color: var(--ink); text-decoration-color: currentColor; }
-  .chip:hover, .seg button:hover, .opt:hover { border-color: var(--ink); }
+  .seg button:hover, .opt:hover { border-color: var(--ink); }
   .addr-clear:hover { color: var(--ink); }
   .drop:hover { border-color: var(--ink); background: var(--aqua-soft); }
   .hot:hover { filter: brightness(1.12); }

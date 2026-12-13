@@ -5,7 +5,7 @@ import type { AssumedInputs, BuildingInput } from "../../engine/types";
 import type { FieldSource, Sources } from "../../lib/sources";
 import { Icon } from "../ui";
 
-export type Screen = "intro" | "address" | "questions" | "answers" | "talk" | "report" | "calibration";
+export type Screen = "intro" | "address" | "questions" | "answers" | "talk" | "report";
 // The questions have their own progress bar (Questions.tsx); this bar only frames the address step.
 export const STEPS: Screen[] = ["address", "questions"];
 const STEP_NAMES = ["Address", "Questions"];
@@ -66,7 +66,7 @@ export function StepFrame(props: { step: Screen; title: string; intro: ReactNode
 
 // The same order the guided check walks through, ending where the homeowner lands.
 const HOW: [string, string][] = [
-  ["Your address", "We check that we install where you live. We're starting around Munich and Hamburg."],
+  ["Your address", "We check whether you live in the service area. In this prototype that is Munich and Hamburg, and everywhere else the check works the same."],
   ["Your heating", `What it runs on, radiators or underfloor heating, where an outdoor unit could go. One question per screen, and "Don't know" is always a fine answer.`],
   ["Your home", "When it was built, how big it is, what has been renovated."],
   ["Your energy bill", "Your yearly consumption is the best clue to your home's real heat demand. Upload the bill or type in the number. Not sure about the radiators? Take a photo."],

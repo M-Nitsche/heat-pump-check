@@ -174,7 +174,7 @@ function CostsText({ a }: { a: Assessment }) {
         <h4>Running costs</h4>
         <p>
           {a.flow.jaz == null
-            ? "Your radiators seem to need water hotter than 60 °C. The challenge gives no efficiency value for that, so we don't guess the costs."
+            ? "Your radiators seem to need water hotter than 60 °C. The hackathon challenge gave no efficiency value for that, so we don't guess the costs."
             : "We need your yearly consumption, or the floor area and year, to estimate running costs."}
         </p>
       </>
@@ -215,7 +215,7 @@ function CostsText({ a }: { a: Assessment }) {
           <b>Today.</b> {n(c.fuelKwh)} kWh × {ct(c.fuelPriceEurPerKwh)} = <b>{eur(c.todayEur)} a year</b>.
         </p>
       )}
-      <p className="note">The challenge fixes all prices so every result is comparable. Your real prices may differ.</p>
+      <p className="note">The hackathon challenge fixed all prices so every result is comparable. Your real prices may differ.</p>
     </>
   );
 }
@@ -350,7 +350,7 @@ function InvestmentText({ a, input }: { a: Assessment; input: BuildingInput }) {
           </p>
           {inv.paybackYears.high > 20 && input.energy_carrier === "gas" && (
             <p className="note">
-              It pays back slowly here, mainly because gas is cheap compared with electricity at the challenge's fixed prices.
+              It pays back slowly here, mainly because gas is cheap compared with electricity at these fixed prices.
             </p>
           )}
           <p className="note">
