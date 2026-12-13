@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allBuildings, devBuildings } from "../data";
+import { EXAMPLE_HOMES } from "../exampleHomes";
 import { DEMO_HOME } from "../demoHome";
 import { assess } from "./assess";
 import type { BuildingInput } from "./types";
@@ -52,7 +52,7 @@ describe("what would change the result", () => {
     expect(whatIf({ ...base, pipe_system: "single-pipe" }).combined).toBeNull();
   });
 
-  for (const b of allBuildings) {
+  for (const b of EXAMPLE_HOMES) {
     it(`${b.building_id}: scenarios never make the result worse`, () => {
       const order = { green: 0, yellow: 1, red: 2 };
       const a = assess(b);
@@ -60,9 +60,7 @@ describe("what would change the result", () => {
     });
   }
 
-  it("the public demo home is made up and shows what-if switches", () => {
-    const fields = ["construction_year", "floor_area_m2", "annual_consumption_kwh"] as const;
-    for (const b of allBuildings) expect(fields.every((f) => b[f] === DEMO_HOME[f])).toBe(false);
+  it("the demo home shows what-if switches", () => {
     expect(whatIf(DEMO_HOME).scenarios.length).toBeGreaterThan(0);
   });
 });

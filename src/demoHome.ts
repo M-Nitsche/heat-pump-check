@@ -1,7 +1,7 @@
 import type { BuildingInput } from "./engine/types";
 
 /**
- * A made-up home for public visitors' "See an example result". Chosen to show the
+ * The made-up home behind "See an example result". Chosen to show the
  * interesting parts: a 1970s house where the pipe system is unknown, a wood stove that
  * makes the bill an underestimate, and what-if switches that can turn it green.
  */

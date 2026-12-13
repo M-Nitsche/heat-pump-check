@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { devBuildings, evalBuildings } from "../data";
+import { EXAMPLE_HOMES } from "../exampleHomes";
 import { assess } from "./assess";
 import { KFW_458, MARKET_TOTAL_EUR } from "./constants";
 import type { BuildingInput } from "./types";
@@ -19,7 +19,7 @@ const base: BuildingInput = {
 const inv = (b: BuildingInput) => assess(b).investment!;
 
 describe("upfront investment (German market)", () => {
-  for (const b of [...devBuildings, ...evalBuildings]) {
+  for (const b of EXAMPLE_HOMES) {
     it(`${b.building_id}: total overlaps what real German offers cost`, () => {
       const { total } = inv(b);
       expect(total.low).toBeGreaterThanOrEqual(MARKET_TOTAL_EUR.low * 0.9);

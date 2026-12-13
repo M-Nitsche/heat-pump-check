@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { devBuildings, evalBuildings } from "../data";
+import { EXAMPLE_HOMES } from "../exampleHomes";
 import { assess } from "../engine/assess";
 import type { BuildingInput } from "../engine/types";
 import { applyAnswer, DONT_KNOW, isAnswered, markLater, nextStep, NO_PROGRESS, openQuestions, progressOf, type Answer, type Progress } from "./flow";
@@ -145,10 +145,12 @@ describe("walking the tree", () => {
 });
 
 describe("the example homes", () => {
-  for (const b of [...devBuildings, ...evalBuildings]) {
+  for (const b of EXAMPLE_HOMES) {
     it(`${b.building_id}: only asks what isn't known yet`, () => {
       const answered = QUESTIONS.filter((q) => isAnswered(q, b, NO_PROGRESS)).map((q) => q.id);
-      expect(answered).toEqual(expect.arrayContaining(["year", "area", "consumption", "carrier", "delivery"]));
+      expect(answered).toEqual(expect.arrayContaining(["year", "area", "delivery"]));
+      expect(answered.includes("consumption")).toBe(b.annual_consumption_kwh != null);
+      expect(answered.includes("carrier")).toBe(b.energy_carrier != null);
       expect(progressOf(b, NO_PROGRESS).answered).toBeLessThan(progressOf(b, NO_PROGRESS).total);
     });
   }

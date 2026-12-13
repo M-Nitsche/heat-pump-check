@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate fake annual energy bills that match the example homes.
 
-Reads data/buildings_dev.json, so every bill's consumption, fuel and region come from the
-example homes: reading a bill in the app must give the building's annual_consumption_kwh exactly.
+Reads data/example_homes.json, so every bill's consumption, fuel and place come from the
+made-up example homes: reading a bill in the app must give the building's annual_consumption_kwh exactly.
 Suppliers, customers and numbers like meter IDs are made up, every page carries a faint
 "MUSTER" watermark and a test-document footer.
 
@@ -28,10 +28,10 @@ CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacO
 PERIOD = (date(2025, 1, 1), date(2025, 12, 31))
 BILL_DATE = date(2026, 1, 21)
 VAT = 0.19
-KWH_PER_LITRE_OIL = 10  # same factor as the challenge rules of thumb
+KWH_PER_LITRE_OIL = 10  # same factor as in src/engine/constants.ts
 
-# Gas meter conversion: kWh = m³ × Zustandszahl × Brennwert. Zustandszahl for low-pressure
-# gas at Munich's altitude (~520 m) is about 0.91; propane runs at higher pressure.
+# Gas meter conversion: kWh = m³ × Zustandszahl × Brennwert. The values are made up but plausible:
+# propane runs at higher pressure and holds more energy per m³.
 NATURAL_GAS = {"zustandszahl": 0.9135, "brennwert": 11.271}
 PROPANE = {"zustandszahl": 0.9402, "brennwert": 28.100}
 
@@ -51,9 +51,8 @@ def d(x: date) -> str:
 
 
 def region(location: str) -> tuple[str, str]:
-    """('80xxx', 'Raum München') from 'Munich area (80xxx)'."""
-    plz = location.split("(")[-1].rstrip(")")
-    city = {"Munich": "Raum München", "Hamburg": "Raum Hamburg"}.get(location.split()[0], location)
+    """('34xxx', 'Kassel') from 'Kassel (34xxx)'."""
+    city, plz = location.rstrip(")").split(" (")
     return plz, city
 
 
@@ -226,7 +225,8 @@ def oil_overview(b: dict) -> tuple[str, str]:
     start, end = PERIOD
     days = (end - start).days + 1
     level = 2350
-    deliveries = [(date(2025, 6, 18), litres - 1000, 0.97), (date(2025, 11, 6), 1000, 1.05)]
+    third = litres // 3
+    deliveries = [(date(2025, 2, 10), third, 0.97), (date(2025, 7, 9), third, 0.94), (date(2025, 11, 6), litres - 2 * third, 1.05)]
     cost = round(sum(l * p for _, l, p in deliveries), 2)
     customer = {"name": "Herr Jonas Beispiel", "street": "Eichenallee 4", "plz": plz, "city": city}
     rows = "".join(
@@ -258,7 +258,7 @@ def oil_overview(b: dict) -> tuple[str, str]:
 
 def oil_delivery(b: dict) -> tuple[str, str]:
     """A single delivery invoice: no billing period, so it must not be read as a year."""
-    litres = round(b["annual_consumption_kwh"] / KWH_PER_LITRE_OIL)
+    litres = round(b["annual_consumption_kwh"] / KWH_PER_LITRE_OIL) // 2
     plz, city = region(b["location"])
     price = 0.98
     gross = round(litres * price, 2)
@@ -292,9 +292,10 @@ def render(name: str, doc: str, png: bool) -> None:
 
 
 def main() -> None:
-    buildings = json.loads((ROOT / "data" / "buildings_dev.json").read_text())
-    buildings = buildings if isinstance(buildings, list) else buildings["buildings"]
-    for b in buildings:
+    OUT.mkdir(exist_ok=True)
+    homes = {b["building_id"]: b for b in json.loads((ROOT / "data" / "example_homes.json").read_text())}
+    # One home per fuel is enough: natural gas, LPG and oil.
+    for b in (homes["bungalow"], homes["lpg"], homes["farmhouse"]):
         carrier, detail = b["energy_carrier"], (b.get("energy_carrier_detail") or "").lower()
         if carrier == "gas":
             render(*gas_bill(b, lpg="lpg" in detail or "flüssiggas" in detail), png=True)

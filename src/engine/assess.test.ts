@@ -1,26 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { devBuildings, evalBuildings } from "../data";
+import { EXAMPLE_HOMES, toInput } from "../exampleHomes";
 import { assess } from "./assess";
 import { PRICE_HP_ELECTRICITY_EUR_PER_KWH } from "./constants";
-import type { BuildingInput } from "./types";
+import type { BuildingInput, Verdict } from "./types";
 
-describe("calibration against reference values", () => {
-  for (const b of devBuildings) {
-    describe(b.building_id, () => {
-      const a = assess(b);
-      it(`verdict is ${b.expected_verdict}`, () => {
-        expect(a.verdict).toBe(b.expected_verdict);
-      });
-      it("reference heat load lies inside our range", () => {
-        expect(a.heatLoad.range!.low).toBeLessThanOrEqual(b.reference_heating_load_kw!);
-        expect(a.heatLoad.range!.high).toBeGreaterThanOrEqual(b.reference_heating_load_kw!);
-      });
-      it("best estimate is within 20 % of the reference", () => {
-        const err = Math.abs(a.heatLoad.best! - b.reference_heating_load_kw!) / b.reference_heating_load_kw!;
-        expect(err).toBeLessThan(0.2);
-      });
+// Made-up homes, so there is no measured heat load to compare with. These tests pin what the
+// rules say about each kind of home.
+describe("example homes", () => {
+  const expected: Record<string, Verdict> = { bungalow: "green", terrace: "yellow", farmhouse: "red", lpg: "yellow", gaps: "yellow" };
+  for (const h of EXAMPLE_HOMES) {
+    it(`${h.building_id} is ${expected[h.building_id]}`, () => {
+      expect(assess(toInput(h)).verdict).toBe(expected[h.building_id]);
+    });
+    it(`${h.building_id}: the best estimate lies inside the range`, () => {
+      const { best, range } = assess(toInput(h)).heatLoad;
+      expect(best!).toBeGreaterThanOrEqual(range!.low);
+      expect(best!).toBeLessThanOrEqual(range!.high);
     });
   }
+  it("a home with few facts gets a wide range and low confidence", () => {
+    const a = assess(toInput(EXAMPLE_HOMES.find((h) => h.building_id === "gaps")!));
+    expect(a.heatLoad.method).toBe("area");
+    expect(a.confidence).toBe("low");
+  });
 });
 
 const base: BuildingInput = {
@@ -102,7 +104,7 @@ describe("review regressions", () => {
 });
 
 describe("next steps and assumed inputs", () => {
-  for (const b of [...devBuildings, ...evalBuildings]) {
+  for (const b of EXAMPLE_HOMES) {
     it(`${b.building_id}: every warning or obstacle tells the homeowner what to do`, () => {
       for (const c of assess(b).checks.filter((c) => c.status === "warning" || c.status === "obstacle")) {
         expect(c.action, c.id).toBeTruthy();
@@ -133,12 +135,12 @@ describe("next steps and assumed inputs", () => {
 });
 
 describe("cost steps shown in the explanation", () => {
-  for (const b of [...devBuildings, ...evalBuildings]) {
+  for (const b of EXAMPLE_HOMES.filter((h) => assess(h).costs)) {
     it(`${b.building_id}: the steps add up to the costs shown`, () => {
       const c = assess(b).costs!;
       expect(c.heatPumpElectricityKwh * PRICE_HP_ELECTRICITY_EUR_PER_KWH).toBeCloseTo(c.heatPumpEur, 6);
       if (c.todayEur != null) expect(c.fuelKwh * c.fuelPriceEurPerKwh!).toBeCloseTo(c.todayEur, 6);
-      expect(c.fuelFromBill).toBe(true);
+      expect(c.fuelFromBill).toBe(b.annual_consumption_kwh != null);
     });
   }
   it("without a bill, fuel is estimated from the heat load", () => {
@@ -214,7 +216,7 @@ describe("re-review regressions", () => {
   });
 });
 
-describe("question-flow additions", () => {
+describe("answers from the later questions", () => {
   it("district heating adds a technician item but never a warning", () => {
     const c = assess({ ...base, energy_carrier: "district" }).checks.find((c) => c.id === "district");
     expect(c?.status).toBe("info");

@@ -1,22 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import logo from "./assets/logo.webp";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { runTool } from "./chat/tools";
 import { useConversation, useVoiceAvailable } from "./chat/useConversation";
 import { AnswersDrawer } from "./components/AnswersDrawer";
 import { ConversationDock, TalkScreen } from "./components/chat/TalkScreen";
-import { Calibration } from "./components/Calibration";
 import { StepAddress } from "./components/flow/StepAddress";
 import { Answers, unanswered } from "./components/flow/Answers";
 import { Questions } from "./components/flow/Questions";
 import { Intro, type Screen } from "./components/flow/Wizard";
 import { Report } from "./components/report/Report";
-import { Icon } from "./components/ui";
-import type { DatasetBuilding } from "./data";
 import { DEMO_HOME } from "./demoHome";
 import { assess } from "./engine/assess";
 import type { BuildingInput } from "./engine/types";
 import { applyScenarios, scenarioOptions, whatIf } from "./engine/whatIf";
-import { loadExamples } from "./examples";
+import { EXAMPLE_HOMES, toInput } from "./exampleHomes";
 import { markDone, NO_PROGRESS, type Pass, type Progress } from "./questions/flow";
 import type { AnalyzeTask } from "./shared/aiSchemas";
 import type { Place } from "./lib/geocode";
@@ -39,17 +35,7 @@ const DEMO_ID = "demo";
 /** Upload questions an upload in the chat answers. A bill answers the consumption question through its value instead. */
 const UPLOAD_QUESTION: Partial<Record<AnalyzeTask, string>> = { radiator: "radiator_photo", outdoor: "outdoor_photo" };
 
-// Strip the dataset's reference answers so the engine only sees homeowner inputs.
-function toInput(examples: DatasetBuilding[], id: string): BuildingInput {
-  const b = examples.find((x) => x.building_id === id);
-  if (!b) return EMPTY;
-  const { reference_heating_load_kw: _ref, expected_verdict: _verdict, ...input } = b;
-  return input;
-}
-
 export default function App() {
-  // Example homes and calibration are optional: without them the app simply starts empty.
-  const [examples, setExamples] = useState<DatasetBuilding[] | null>(null);
   const [screen, setScreen] = useState<Screen>("intro");
   const [presetId, setPresetId] = useState<string | null>(null);
   const [input, setInput] = useState<BuildingInput>(EMPTY);
@@ -69,10 +55,6 @@ export default function App() {
   // How the questions open: the core walk-through, the details, or one question from the overview.
   const [asking, setAsking] = useState<{ pass: Pass; only?: string; from: Screen; n: number }>({ pass: "core", from: "address", n: 0 });
   const voiceAvailable = useVoiceAvailable();
-
-  useEffect(() => {
-    loadExamples().then(setExamples);
-  }, []);
 
   const base = useMemo(() => assess(input), [input]);
   const options = useMemo(() => scenarioOptions(input, base), [input, base]);
@@ -132,7 +114,8 @@ export default function App() {
   }, []);
 
   function loadHome(id: string | null) {
-    const next = id === DEMO_ID ? DEMO_HOME : id && examples ? toInput(examples, id) : EMPTY;
+    const example = EXAMPLE_HOMES.find((h) => h.building_id === id);
+    const next = id === DEMO_ID ? DEMO_HOME : example ? toInput(example) : EMPTY;
     setPresetId(id);
     setInput(next);
     setSources(id ? sourcesOf(next, "example") : {});
@@ -151,7 +134,7 @@ export default function App() {
     : presetId === DEMO_ID
       ? "Demo home (made up)"
       : presetId
-        ? `Example home ${presetId}`
+        ? `${EXAMPLE_HOMES.find((h) => h.building_id === presetId)?.name} (made up)`
         : "Your result";
 
   const stepProps = { input, sources, assumed: base.assumedInputs, edit, go };
@@ -253,26 +236,6 @@ export default function App() {
         />
       );
       break;
-    case "calibration":
-      page = examples ? (
-        <section className="card">
-          <h2>Calibration against reference values</h2>
-          <p className="small muted">
-            The example homes come with a reference heat load and verdict.
-          </p>
-          <div className="scroll-x">
-            <Calibration buildings={examples} />
-          </div>
-          <button type="button" className="btn ghost" onClick={() => go("report")}>
-            <Icon name="back" />
-            Back to the result
-          </button>
-        </section>
-      ) : (
-        <section className="card">
-          <p className="muted flush">The calibration view isn't available here.</p>
-        </section>
-      );
   }
 
   return (
@@ -280,30 +243,25 @@ export default function App() {
       <header className="top">
         <div className="top-inner">
           <button type="button" className="brand" onClick={() => go("intro")} aria-label="Heat Pump Ready?, back to the start">
-            <img src={logo} alt="" width={690} height={409} />
-            <span className="sep" aria-hidden />
             <span className="name">Heat Pump Ready?</span>
           </button>
-          {examples && (
-            <div className="examples" role="group" aria-label="Example homes">
-              <span className="small muted">Try an example:</span>
-              {examples.map((b) => (
-                <button
-                  key={b.building_id}
-                  type="button"
-                  className="chip"
-                  aria-pressed={presetId === b.building_id}
-                  title={`${b.construction_year}, ${b.floor_area_m2} m², ${b.heat_distribution} (${b.expected_verdict ? "dev" : "eval"})`}
-                  onClick={() => {
-                    loadHome(b.building_id);
-                    if (screen === "intro" || screen === "calibration") go("report");
-                  }}
-                >
-                  {b.building_id}
-                </button>
+          <label className="examples">
+            <span className="small muted">Try an example</span>
+            <select
+              value={EXAMPLE_HOMES.some((h) => h.building_id === presetId) ? presetId! : ""}
+              onChange={(e) => {
+                loadHome(e.target.value || null);
+                go(e.target.value ? "report" : "intro");
+              }}
+            >
+              <option value="">Choose a home</option>
+              {EXAMPLE_HOMES.map((h) => (
+                <option key={h.building_id} value={h.building_id}>
+                  {h.name}
+                </option>
               ))}
-            </div>
-          )}
+            </select>
+          </label>
         </div>
       </header>
 
@@ -311,7 +269,7 @@ export default function App() {
 
       <footer>
         <div className="foot-inner">
-          <img src={logo} alt="" width={690} height={409} />
+          <p className="small muted flush">Hackathon prototype. A first estimate, no replacement for a visit by an installer.</p>
           <nav className="foot-links small" aria-label="Result actions">
             {screen === "report" && (
               <button type="button" className="link" onClick={() => go("answers")}>
@@ -329,11 +287,6 @@ export default function App() {
             >
               Start over
             </button>
-            {examples && (
-              <button type="button" className="link" onClick={() => go("calibration")}>
-                Calibration view
-              </button>
-            )}
           </nav>
         </div>
       </footer>

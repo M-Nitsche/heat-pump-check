@@ -11,5 +11,5 @@
     "types": ["@cloudflare/workers-types"],
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.functions.tsbuildinfo"
   },
-  "include": ["functions", "src/shared", "src/server", "src/data.ts", "data/*.json"]
+  "include": ["functions", "src/shared", "src/server"]
 }
